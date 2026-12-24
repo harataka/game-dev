@@ -16,11 +16,12 @@
               color: #111; background: #fff; }
     ol { list-style: none; margin: 0; padding: 0; }
     li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.4rem;
-         border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; user-select: none; }
+         border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; user-select: none;
+         -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
     li.dragging { border-color: #fff; background: #333; }
     /* つまみの上ではスクロールさせず、ドラッグとして扱う */
     .handle { flex: none; width: 2.5rem; align-self: stretch; display: grid; place-items: center;
-              font-size: 1.5rem; cursor: grab; touch-action: none; }
+              font-size: 1.5rem; touch-action: none; }
     .order { flex: none; width: 1.5rem; text-align: center; font-size: 1.25rem; font-weight: bold; }
     .info { flex: 1; min-width: 0; }
     .name { font-size: 1.1rem; }
@@ -53,6 +54,7 @@
       <h1>選手＆成績生成</h1>
     </header>
     <button id="reroll" type="button">選手を引き直す</button>
+    <p class="note">カードを長押し（≡ はすぐ）でドラッグして並び替え</p>
     <ol id="lineup"></ol>
     <button id="simulate" type="button">この打順でシミュレーション（1,000試合）</button>
     <div id="result" aria-live="polite"></div>
@@ -312,7 +314,7 @@
         card.player = player;
 
         const handle = element('span', 'handle', '≡');
-        handle.addEventListener('pointerdown', (event) => startDrag(event, card));
+        card.addEventListener('pointerdown', (event) => pressCard(event, card));
 
         const stats = element('div', 'stats');
         stats.append(
@@ -334,15 +336,56 @@
       [...list.children].forEach((card, i) => { card.querySelector('.order').textContent = i + 1; });
     }
 
-    function startDrag(event, card) {
-      if (!event.isPrimary || event.button !== 0) return;
-      event.preventDefault();
+    // 指で掴むまでの長押し時間（ミリ秒）と、その間に許すぶれ（px）
+    const HOLD_MS = 200;
+    const MOVE_TOLERANCE = 8;
+    let dragging = false;
+
+    // ドラッグ中だけ画面スクロールを止める（passive: false でないと止められない）
+    list.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+    // 長押しで出るメニューを抑える
+    list.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // ≡ はすぐ掴む。それ以外の場所は、指なら長押し、マウスなら少し動かすと掴む。
+    // 長押しの前に指を動かした場合は、通常の画面スクロールになる
+    function pressCard(event, card) {
+      if (!event.isPrimary || event.button !== 0 || dragging || event.target.closest('button')) return;
+      if (event.target.closest('.handle')) {
+        event.preventDefault();
+        startDrag(event.pointerId, card);
+        return;
+      }
+      const touch = event.pointerType === 'touch';
+      let timer = 0;
+      const cancel = () => {
+        clearTimeout(timer);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', cancel);
+        window.removeEventListener('pointercancel', cancel);
+      };
+      const grab = () => {
+        cancel();
+        if (card.isConnected) startDrag(event.pointerId, card);
+      };
+      const onMove = (e) => {
+        if (e.pointerId !== event.pointerId) return;
+        if (Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) <= MOVE_TOLERANCE) return;
+        if (touch) cancel(); else grab();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', cancel);
+      window.addEventListener('pointercancel', cancel);
+      if (touch) timer = setTimeout(grab, HOLD_MS);
+    }
+
+    function startDrag(pointerId, card) {
+      dragging = true;
       card.classList.add('dragging');
 
       // 指の位置に合わせて、カードの順番を入れ替える。ドラッグ中のカード自体は
       // 動かすとポインタの追跡が切れるため、まわりのカードを移動する
       const onMove = (e) => {
-        if (e.pointerId !== event.pointerId) return;
+        if (e.pointerId !== pointerId) return;
         const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
         while (card.previousElementSibling && e.clientY < middle(card.previousElementSibling)) {
           card.after(card.previousElementSibling);
@@ -356,12 +399,19 @@
         if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
       };
       const onEnd = (e) => {
-        if (e.pointerId !== event.pointerId) return;
+        if (e.pointerId !== pointerId) return;
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onEnd);
         window.removeEventListener('pointercancel', onEnd);
-        lineup = [...list.children].map((li) => li.player);
-        render();
+        dragging = false;
+        const next = [...list.children].map((li) => li.player);
+        // 順番が変わらなければ、シミュレーション結果を残す
+        if (next.some((player, i) => player !== lineup[i])) {
+          lineup = next;
+          render();
+        } else {
+          card.classList.remove('dragging');
+        }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onEnd);
