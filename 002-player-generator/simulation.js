@@ -1,0 +1,132 @@
+// 打線シミュレーション。画面には触れず、数値を返すだけ
+// 成績を打席結果の確率に直すための定数。得点が現実とずれる場合はここを調整する
+const MODEL = {
+  walk: 0.085,         // 四球の確率（全選手共通）
+  seasonPA: 550,       // 本塁打数・盗塁数は、この打席数での成績とみなす
+  seasonOnFirst: 150,  // 1シーズンに一塁へ出る回数の目安
+  doubleShare: 0.18,   // 本塁打以外の安打のうち二塁打
+  tripleShare: 0.02,   // 同じく三塁打
+  doublePlay: 0.12,    // 走者一塁・2死未満の凡打が併殺になる確率
+  sacrificeFly: 0.25,  // 走者三塁・2死未満の凡打で生還する確率
+  advanceOnOut: 0.25,  // 走者二塁・2死未満の凡打で三塁へ進む確率
+  secondScores: 0.60,  // 単打で二塁走者が生還する確率
+  firstToThird: 0.25,  // 単打で一塁走者が三塁へ進む確率
+  firstScores: 0.40,   // 二塁打で一塁走者が生還する確率
+};
+
+// 選手の成績 → 打席結果の確率と走力
+function toBatter(player) {
+  const homeRun = player.homeRuns / MODEL.seasonPA;
+  const hit = Math.max(homeRun, player.average * (1 - MODEL.walk));
+  const other = hit - homeRun;
+  const success = Math.min(0.85, 0.60 + player.steals * 0.004);
+  return {
+    walk: MODEL.walk,
+    homeRun,
+    triple: other * MODEL.tripleShare,
+    double: other * MODEL.doubleShare,
+    single: other * (1 - MODEL.tripleShare - MODEL.doubleShare),
+    stealTry: Math.min(0.8, player.steals / success / MODEL.seasonOnFirst),
+    stealSuccess: success,
+    speed: Math.min(1, player.steals / 40), // 走塁で次の塁を狙う力（0〜1）
+  };
+}
+
+function rollOutcome(batter, random) {
+  let r = random();
+  for (const key of ['walk', 'homeRun', 'triple', 'double', 'single']) {
+    if ((r -= batter[key]) < 0) return key;
+  }
+  return 'out';
+}
+
+// 9イニングを1試合ぶん進めて、得点を返す。塁には走者（打者データ）か null が入る
+function playGame(batters, random) {
+  let runs = 0;
+  let next = 0;
+  const chance = (p) => random() < p;
+  for (let inning = 0; inning < 9; inning++) {
+    let outs = 0;
+    let first = null, second = null, third = null;
+    // 一塁に出た走者の盗塁
+    const trySteal = () => {
+      if (!first || second || !chance(first.stealTry)) return;
+      if (chance(first.stealSuccess)) second = first; else outs++;
+      first = null;
+    };
+    while (outs < 3) {
+      const batter = batters[next];
+      next = (next + 1) % batters.length;
+      const outcome = rollOutcome(batter, random);
+      if (outcome === 'walk') {
+        if (first) {
+          if (second) { if (third) runs++; third = second; }
+          second = first;
+        }
+        first = batter;
+        trySteal();
+      } else if (outcome === 'single') {
+        if (third) { runs++; third = null; }
+        if (second) {
+          if (chance(MODEL.secondScores + 0.2 * second.speed)) runs++; else third = second;
+          second = null;
+        }
+        if (first) {
+          if (!third && chance(MODEL.firstToThird + 0.2 * first.speed)) third = first; else second = first;
+        }
+        first = batter;
+        trySteal();
+      } else if (outcome === 'double') {
+        if (third) { runs++; third = null; }
+        if (second) runs++;
+        if (first) {
+          if (chance(MODEL.firstScores + 0.2 * first.speed)) runs++; else third = first;
+        }
+        first = null;
+        second = batter;
+      } else if (outcome === 'triple') {
+        runs += (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
+        first = second = null;
+        third = batter;
+      } else if (outcome === 'homeRun') {
+        runs += 1 + (first ? 1 : 0) + (second ? 1 : 0) + (third ? 1 : 0);
+        first = second = third = null;
+      } else {
+        outs++;
+        if (outs >= 3) break;
+        if (first && chance(MODEL.doublePlay * (1 - 0.5 * first.speed))) {
+          outs++;
+          first = null;
+          continue;
+        }
+        if (third && chance(MODEL.sacrificeFly)) { runs++; third = null; }
+        if (second && !third && chance(MODEL.advanceOnOut)) { third = second; second = null; }
+      }
+    }
+  }
+  return runs;
+}
+
+// 種（seed）つきの乱数。同じ打線・同じ打順なら、いつ計算しても同じ結果になる
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// 打順どおりの選手配列を受け取り、平均得点・完封される確率・5点以上の確率を返す
+function simulateLineup(players, games = 1000, random = seededRandom(1)) {
+  const batters = players.map(toBatter);
+  let total = 0, shutouts = 0, fivePlus = 0;
+  for (let i = 0; i < games; i++) {
+    const runs = playGame(batters, random);
+    total += runs;
+    if (runs === 0) shutouts++;
+    if (runs >= 5) fivePlus++;
+  }
+  return { average: total / games, shutoutRate: shutouts / games, fivePlusRate: fivePlus / games };
+}
