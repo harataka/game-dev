@@ -11,8 +11,10 @@
     #clock { font-size: 3rem; margin: 0; font-variant-numeric: tabular-nums; }
     #tap { margin-top: 2rem; padding: 1rem 3rem; font-size: 1.5rem; color: #111; background: #fff;
            border: 0; border-radius: 999px; touch-action: manipulation; user-select: none; }
-    #tap:active { transform: scale(0.95); }
+    #tap:active, #reset:active { transform: scale(0.95); }
     #count { font-size: 3rem; margin: 1rem 0 0; font-variant-numeric: tabular-nums; }
+    #reset { padding: 0.75rem 2rem; font-size: 1rem; color: #fff; background: transparent;
+             border: 1px solid #fff; border-radius: 999px; touch-action: manipulation; user-select: none; }
   </style>
 </head>
 <body>
@@ -22,6 +24,7 @@
     <p id="clock"></p>
     <button id="tap" type="button">タップ</button>
     <p id="count">0</p>
+    <button id="reset" type="button">リセット</button>
   </main>
   <script>
     const clock = document.getElementById('clock');
@@ -40,6 +43,10 @@
     let count = 0;
     document.getElementById('tap').addEventListener('click', () => {
       count++;
+      document.getElementById('count').textContent = count;
+    });
+    document.getElementById('reset').addEventListener('click', () => {
+      count = 0;
       document.getElementById('count').textContent = count;
     });
   </script>
