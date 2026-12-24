@@ -25,7 +25,7 @@ function autoLineup(players) {
   const second = take((p) => p.average);
   const fifth = take(powerScore);
   const sixth = take(powerScore);
-  const bottom = rest.sort((a, b) => overallScore(a) - overallScore(b)); // 7〜9番は弱い順
+  const bottom = rest.sort((a, b) => overallScore(b) - overallScore(a)); // 9番が最も弱く、8番、7番の順に強くなる
 
   return [first, second, third, fourth, fifth, sixth, ...bottom];
 }
