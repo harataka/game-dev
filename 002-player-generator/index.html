@@ -26,6 +26,11 @@
     .name { font-size: 1.1rem; }
     .stats { display: flex; flex-wrap: wrap; column-gap: 0.75rem; font-size: 0.85rem; color: #ccc;
              font-variant-numeric: tabular-nums; }
+    /* 成績の段階色。数値の文字色だけを変える */
+    .value { color: #fff; }
+    .value.gold { color: #ffd700; }
+    .value.orange { color: #ff9433; }
+    .value.blue { color: #6fd3ff; }
     .move { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.4rem; }
     .move:disabled { opacity: 0.25; }
   </style>
@@ -91,6 +96,21 @@
       return average.toFixed(3).replace(/^0/, '');
     }
 
+    // 各段階の下限（金、オレンジ、水色の順）。どれにも届かなければ白のまま
+    const TIERS = {
+      average: [0.300, 0.280, 0.260],
+      homeRuns: [30, 20, 10],
+      steals: [30, 20, 10],
+    };
+    const TIER_CLASSES = ['gold', 'orange', 'blue'];
+
+    function statElement(className, label, key, value, text) {
+      const tier = TIERS[key].findIndex((min) => value >= min);
+      const el = element('span', className, label);
+      el.append(element('span', `value ${TIER_CLASSES[tier] || ''}`.trim(), text));
+      return el;
+    }
+
     function moveButton(label, ariaLabel, from, to) {
       const button = element('button', 'move', label);
       button.type = 'button';
@@ -113,9 +133,9 @@
 
         const stats = element('div', 'stats');
         stats.append(
-          element('span', 'average', formatAverage(player.average)),
-          element('span', 'home-runs', `本塁打 ${player.homeRuns}`),
-          element('span', 'steals', `盗塁 ${player.steals}`),
+          statElement('average', '', 'average', player.average, formatAverage(player.average)),
+          statElement('home-runs', '本塁打 ', 'homeRuns', player.homeRuns, player.homeRuns),
+          statElement('steals', '盗塁 ', 'steals', player.steals, player.steals),
         );
         const info = element('div', 'info');
         info.append(element('div', 'name', player.name), stats);
