@@ -339,4 +339,9 @@ function reroll() {
 }
 
 document.getElementById('reroll').addEventListener('click', reroll);
+document.getElementById('auto').addEventListener('click', () => {
+  if (dragging) return;
+  lineup = autoLineup(lineup);
+  render();
+});
 reroll();
