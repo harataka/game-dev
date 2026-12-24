@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>002 選手＆成績生成</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; }
+    main { max-width: 30rem; margin: 0 auto; padding: 1rem 0.75rem 2rem; }
+    header { text-align: center; }
+    #number { margin: 0; font-size: 1rem; }
+    h1 { margin: 0.25rem 0 1rem; font-size: 1.5rem; }
+    button { font: inherit; color: #fff; background: transparent; border: 1px solid #fff;
+             touch-action: manipulation; user-select: none; }
+    #reroll { display: block; margin: 0 auto 1rem; padding: 0.6rem 2rem; border-radius: 999px;
+              color: #111; background: #fff; }
+    ol { list-style: none; margin: 0; padding: 0; }
+    li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.4rem;
+         border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; user-select: none; }
+    li.dragging { border-color: #fff; background: #333; }
+    /* つまみの上ではスクロールさせず、ドラッグとして扱う */
+    .handle { flex: none; width: 2.5rem; align-self: stretch; display: grid; place-items: center;
+              font-size: 1.5rem; cursor: grab; touch-action: none; }
+    .order { flex: none; width: 1.5rem; text-align: center; font-size: 1.25rem; font-weight: bold; }
+    .info { flex: 1; min-width: 0; }
+    .name { font-size: 1.1rem; }
+    .stats { display: flex; flex-wrap: wrap; column-gap: 0.75rem; font-size: 0.85rem; color: #ccc;
+             font-variant-numeric: tabular-nums; }
+    .move { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.4rem; }
+    .move:disabled { opacity: 0.25; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p id="number">No.002</p>
+      <h1>選手＆成績生成</h1>
+    </header>
+    <button id="reroll" type="button">選手を引き直す</button>
+    <ol id="lineup"></ol>
+  </main>
+
+  <!-- 生成ロジック：画面には触れず、選手データを返すだけ -->
+  <script>
+    const FAMILY_NAMES = ['青原', '石垣', '上坂', '大槻', '風間', '神崎', '桐山', '久遠', '黒瀬', '榊原',
+      '篠宮', '白峰', '瀬戸口', '高梨', '月岡', '鳴海', '西園', '早瀬', '藤堂', '三船', '八雲', '結城'];
+    const GIVEN_NAMES = ['蒼太', '一輝', '海斗', '和真', '恭平', '健吾', '航', '翔真', '駿', '大地',
+      '拓海', '智也', '直樹', '陽向', '颯', '悠斗', '雅人', '涼介', '蓮', '隼人', '誠', '光希'];
+
+    // min 以上 max 以下の整数を均等な確率で返す
+    function randomInt(min, max) {
+      return min + Math.floor(Math.random() * (max - min + 1));
+    }
+
+    function pick(list) {
+      return list[randomInt(0, list.length - 1)];
+    }
+
+    function generatePlayer() {
+      return {
+        name: `${pick(FAMILY_NAMES)} ${pick(GIVEN_NAMES)}`,
+        average: randomInt(230, 340) / 1000,
+        homeRuns: randomInt(0, 45),
+        steals: randomInt(0, 50),
+      };
+    }
+
+    function generateLineup(size = 9) {
+      const players = [];
+      while (players.length < size) {
+        const player = generatePlayer();
+        if (!players.some((p) => p.name === player.name)) players.push(player);
+      }
+      return players;
+    }
+  </script>
+
+  <!-- 描画と並び替え -->
+  <script>
+    const list = document.getElementById('lineup');
+    let lineup = [];
+
+    function element(tag, className, text) {
+      const el = document.createElement(tag);
+      el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function formatAverage(average) {
+      return average.toFixed(3).replace(/^0/, '');
+    }
+
+    function moveButton(label, ariaLabel, from, to) {
+      const button = element('button', 'move', label);
+      button.type = 'button';
+      button.setAttribute('aria-label', ariaLabel);
+      button.disabled = to < 0 || to >= lineup.length;
+      button.addEventListener('click', () => {
+        [lineup[from], lineup[to]] = [lineup[to], lineup[from]];
+        render();
+      });
+      return button;
+    }
+
+    function render() {
+      list.replaceChildren(...lineup.map((player, i) => {
+        const card = element('li', '');
+        card.player = player;
+
+        const handle = element('span', 'handle', '≡');
+        handle.addEventListener('pointerdown', (event) => startDrag(event, card));
+
+        const stats = element('div', 'stats');
+        stats.append(
+          element('span', 'average', formatAverage(player.average)),
+          element('span', 'home-runs', `本塁打 ${player.homeRuns}`),
+          element('span', 'steals', `盗塁 ${player.steals}`),
+        );
+        const info = element('div', 'info');
+        info.append(element('div', 'name', player.name), stats);
+
+        card.append(handle, element('span', 'order', i + 1), info,
+          moveButton('↑', `${player.name}を上へ`, i, i - 1),
+          moveButton('↓', `${player.name}を下へ`, i, i + 1));
+        return card;
+      }));
+    }
+
+    function renumber() {
+      [...list.children].forEach((card, i) => { card.querySelector('.order').textContent = i + 1; });
+    }
+
+    function startDrag(event, card) {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      card.classList.add('dragging');
+
+      // 指の位置に合わせて、カードの順番を入れ替える。ドラッグ中のカード自体は
+      // 動かすとポインタの追跡が切れるため、まわりのカードを移動する
+      const onMove = (e) => {
+        if (e.pointerId !== event.pointerId) return;
+        const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+        while (card.previousElementSibling && e.clientY < middle(card.previousElementSibling)) {
+          card.after(card.previousElementSibling);
+        }
+        while (card.nextElementSibling && e.clientY > middle(card.nextElementSibling)) {
+          card.before(card.nextElementSibling);
+        }
+        renumber();
+        // 画面の端まで来たらスクロールする
+        if (e.clientY < 60) window.scrollBy(0, -12);
+        if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+      };
+      const onEnd = (e) => {
+        if (e.pointerId !== event.pointerId) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+        lineup = [...list.children].map((li) => li.player);
+        render();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    }
+
+    function reroll() {
+      lineup = generateLineup();
+      render();
+    }
+
+    document.getElementById('reroll').addEventListener('click', reroll);
+    reroll();
+  </script>
+</body>
+</html>
