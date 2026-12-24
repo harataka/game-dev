@@ -12,11 +12,14 @@ const PLAYER_TYPES = [
   // 希少枠。independent: true は3因子の相関を使わないので、長打と俊足を両立できる
   { type: '万能', weight: 2, average: 0.295, averageSd: 0.022, homeRuns: [25, 0.3], steals: [25, 0.35], independent: true },
 ];
+// 隠し能力値「選球眼」の、タイプごとの平均の寄せ（0が全体の標準、1で標準偏差1つ分）
+const EYE_BONUS = { 出塁: 1.5, 巧打: 0.3, 荒削り: -1, 万能: 0.5 };
 // min と max で打ち止めにする
 const LIMITS = {
   average: { min: 0.150, max: 0.400 },
   homeRuns: { min: 0, max: 60 },
   steals: { min: 0, max: 70 },
+  ability: { min: -2.5, max: 2.5 }, // 選球眼・チャンス
 };
 // パワー・ミート・スピードの3因子の相関（マイナスは「片方が高いと、もう片方は低め」）
 const CORRELATION = { powerSpeed: -0.3, powerContact: -0.15, contactSpeed: 0.1 };
@@ -83,7 +86,11 @@ function skewedCount([median, spread], factor, limit) {
   return clamp(Math.floor(median * Math.exp(spread * factor)), limit);
 }
 
-// type は画面には出さない裏側のデータ
+function rollAbility(mean) {
+  return Math.round(clamp(normalRandom(mean, 1), LIMITS.ability) * 100) / 100;
+}
+
+// type・eye（選球眼）・clutch（チャンス）は画面には出さない裏側のデータ
 function generatePlayer() {
   const type = pickType();
   const factors = rollFactors(type.independent);
@@ -94,6 +101,8 @@ function generatePlayer() {
     average: Math.round(average * 1000) / 1000,
     homeRuns: skewedCount(type.homeRuns, factors.power, LIMITS.homeRuns),
     steals: skewedCount(type.steals, factors.speed, LIMITS.steals),
+    eye: rollAbility(EYE_BONUS[type.type] || 0),
+    clutch: rollAbility(0),
   };
 }
 
