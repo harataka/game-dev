@@ -18,7 +18,10 @@
     li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.4rem;
          border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; user-select: none;
          -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
-    li.dragging { border-color: #fff; background: #333; }
+    li.dragging { position: fixed; z-index: 10; box-sizing: border-box; margin: 0; transform: scale(1.04);
+                  border-color: #fff; background: #333; cursor: grabbing;
+                  box-shadow: 0 0.6rem 1.5rem #000, 0 0 0.75rem rgba(255, 255, 255, 0.25); }
+    li.placeholder { border: 2px dashed #777; background: transparent; box-sizing: border-box; }
     /* つまみの上ではスクロールさせず、ドラッグとして扱う */
     .handle { flex: none; width: 2.5rem; align-self: stretch; display: grid; place-items: center;
               font-size: 1.5rem; touch-action: none; }
