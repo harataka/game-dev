@@ -37,6 +37,7 @@
     .value.blue { color: #6fd3ff; }
     .move { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.4rem; }
     .move:disabled { opacity: 0.25; }
+    #auto { display: block; margin: 0 auto 1rem; padding: 0.6rem 2rem; border-radius: 999px; }
     #simulate { display: block; margin: 1rem auto; padding: 0.6rem 2rem; border-radius: 999px; }
     h2 { font-size: 1.1rem; text-align: center; margin: 1.5rem 0 0.5rem; }
     .note { font-size: 0.8rem; color: #aaa; text-align: center; }
@@ -57,6 +58,7 @@
       <h1>選手＆成績生成</h1>
     </header>
     <button id="reroll" type="button">選手を引き直す</button>
+    <button id="auto" type="button">オート並び替え</button>
     <p class="note">カードを長押し（≡ はすぐ）でドラッグして並び替え</p>
     <ol id="lineup"></ol>
     <button id="simulate" type="button">この打順でシミュレーション（1,000試合）</button>
@@ -70,6 +72,7 @@
   <script src="names-data.js"></script>
   <script src="generator.js"></script>
   <script src="simulation.js"></script>
+  <script src="lineup.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
