@@ -66,12 +66,8 @@ function render() {
   }));
 }
 
-function renumber() {
-  [...list.children].forEach((card, i) => { card.querySelector('.order').textContent = i + 1; });
-}
-
 // 指で掴むまでの長押し時間（ミリ秒）と、その間に許すぶれ（px）
-const HOLD_MS = 200;
+const HOLD_MS = 250;
 const MOVE_TOLERANCE = 8;
 let dragging = false;
 
@@ -86,7 +82,7 @@ function pressCard(event, card) {
   if (!event.isPrimary || event.button !== 0 || dragging || event.target.closest('button')) return;
   if (event.target.closest('.handle')) {
     event.preventDefault();
-    startDrag(event.pointerId, card);
+    startDrag(event.pointerId, card, event.clientY);
     return;
   }
   const touch = event.pointerType === 'touch';
@@ -99,7 +95,7 @@ function pressCard(event, card) {
   };
   const grab = () => {
     cancel();
-    if (card.isConnected) startDrag(event.pointerId, card);
+    if (card.isConnected && !dragging) startDrag(event.pointerId, card, event.clientY);
   };
   const onMove = (e) => {
     if (e.pointerId !== event.pointerId) return;
@@ -112,44 +108,117 @@ function pressCard(event, card) {
   if (touch) timer = setTimeout(grab, HOLD_MS);
 }
 
-function startDrag(pointerId, card) {
+const SLIDE_MS = 160;
+const SCROLL_EDGE = 80; // 画面の上下端からこの距離に入ると自動スクロール
+const SCROLL_MAX = 14; // 1フレームあたりの最大スクロール量（px）
+
+function vibrate(ms) {
+  if (navigator.vibrate) navigator.vibrate(ms);
+}
+
+// DOM を並べ替え、位置が変わったカードを元の位置からすべらせる
+function slide(except, change) {
+  const items = [...list.children].filter((el) => el !== except);
+  const before = items.map((el) => el.getBoundingClientRect().top);
+  items.forEach((el) => el.getAnimations().forEach((animation) => animation.cancel()));
+  change();
+  items.forEach((el, i) => {
+    const delta = before[i] - el.getBoundingClientRect().top;
+    if (delta) el.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'ease-out' });
+  });
+}
+
+function bounce(card) {
+  card.animate(
+    [{ transform: 'scale(1.04)' }, { transform: 'scale(0.97)' }, { transform: 'scale(1.01)' }, { transform: 'none' }],
+    { duration: 260, easing: 'ease-out' },
+  );
+}
+
+function startDrag(pointerId, card, startY) {
   dragging = true;
+  vibrate(15);
+
+  // カードは指に追従させ、元の位置には隙間（プレースホルダ）を置く
+  const rect = card.getBoundingClientRect();
+  const grabOffset = startY - rect.top;
+  const gap = element('li', 'placeholder');
+  gap.style.height = `${rect.height}px`;
+  card.before(gap);
+  Object.assign(card.style, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px`, height: `${rect.height}px` });
   card.classList.add('dragging');
 
-  // 指の位置に合わせて、カードの順番を入れ替える。ドラッグ中のカード自体は
-  // 動かすとポインタの追跡が切れるため、まわりのカードを移動する
+  let y = startY;
+  let frame = 0;
+  const others = () => [...list.children].filter((el) => el !== card && el !== gap);
+
+  // 浮いたカードの中心より上にあるカードの数が、隙間の入る位置になる
+  const place = () => {
+    card.style.top = `${y - grabOffset}px`;
+    const center = y - grabOffset + rect.height / 2;
+    const cards = others();
+    const listTop = list.getBoundingClientRect().top - list.offsetTop;
+    // すべっている途中の位置ではなく、並び終えた位置（offsetTop）で判定する
+    const index = cards.filter((el) => listTop + el.offsetTop + el.offsetHeight / 2 < center).length;
+    const target = cards[index] || null;
+    const current = others().filter((el) => gap.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING).length;
+    if (index !== current) slide(card, () => list.insertBefore(gap, target));
+    cards.forEach((el, i) => { el.querySelector('.order').textContent = i < index ? i + 1 : i + 2; });
+    card.querySelector('.order').textContent = index + 1;
+  };
+
+  // 端に寄せている間は、指が止まっていてもスクロールし続ける
+  const autoScroll = () => {
+    const depth = y < SCROLL_EDGE ? y - SCROLL_EDGE : Math.max(0, y - (window.innerHeight - SCROLL_EDGE));
+    if (depth) {
+      const from = window.scrollY;
+      window.scrollBy(0, Math.max(-1, Math.min(1, depth / SCROLL_EDGE)) * SCROLL_MAX);
+      if (window.scrollY !== from) place();
+    }
+    frame = requestAnimationFrame(autoScroll);
+  };
+
   const onMove = (e) => {
     if (e.pointerId !== pointerId) return;
-    const middle = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
-    while (card.previousElementSibling && e.clientY < middle(card.previousElementSibling)) {
-      card.after(card.previousElementSibling);
-    }
-    while (card.nextElementSibling && e.clientY > middle(card.nextElementSibling)) {
-      card.before(card.nextElementSibling);
-    }
-    renumber();
-    // 画面の端まで来たらスクロールする
-    if (e.clientY < 60) window.scrollBy(0, -12);
-    if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    y = e.clientY;
+    place();
   };
-  const onEnd = (e) => {
-    if (e.pointerId !== pointerId) return;
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
+
+  const finish = () => {
     dragging = false;
+    // ドラッグ中に引き直しなどで描き直された場合は、何もしない
+    if (!card.isConnected || !gap.isConnected) return;
+    gap.replaceWith(card);
+    card.classList.remove('dragging');
+    card.removeAttribute('style');
+    const moved = card.player;
     const next = [...list.children].map((li) => li.player);
     // 順番が変わらなければ、シミュレーション結果を残す
     if (next.some((player, i) => player !== lineup[i])) {
       lineup = next;
       render();
-    } else {
-      card.classList.remove('dragging');
     }
+    bounce([...list.children].find((li) => li.player === moved));
+    vibrate(10);
   };
+
+  const onEnd = (e) => {
+    if (e.pointerId !== pointerId) return;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    cancelAnimationFrame(frame);
+    // 隙間の位置まで戻してから、並びを確定する
+    const from = card.getBoundingClientRect().top;
+    const to = gap.getBoundingClientRect().top;
+    card.animate([{ top: `${from}px` }, { top: `${to}px` }], { duration: SLIDE_MS, easing: 'ease-out', fill: 'forwards' })
+      .finished.then((animation) => { animation.cancel(); finish(); });
+  };
+
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onEnd);
   window.addEventListener('pointercancel', onEnd);
+  frame = requestAnimationFrame(autoScroll);
 }
 
 const result = document.getElementById('result');
