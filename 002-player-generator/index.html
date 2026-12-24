@@ -52,21 +52,50 @@
     const GIVEN_NAMES = ['蒼太', '一輝', '海斗', '和真', '恭平', '健吾', '航', '翔真', '駿', '大地',
       '拓海', '智也', '直樹', '陽向', '颯', '悠斗', '雅人', '涼介', '蓮', '隼人', '誠', '光希'];
 
-    // min 以上 max 以下の整数を均等な確率で返す
-    function randomInt(min, max) {
-      return min + Math.floor(Math.random() * (max - min + 1));
+    // 調整はここ。weight は出現割合（%）、ほかは各タイプの平均値
+    const PLAYER_TYPES = [
+      { type: '平均', weight: 50, average: 0.250, homeRuns: 10, steals: 7 },
+      { type: '巧打', weight: 20, average: 0.265, homeRuns: 8, steals: 7 },
+      { type: '俊足', weight: 15, average: 0.255, homeRuns: 5, steals: 20 },
+      { type: '長打', weight: 15, average: 0.245, homeRuns: 22, steals: 3 },
+    ];
+    // 散らばり（標準偏差）は全タイプ共通。min と max で打ち止めにする
+    const STATS = {
+      average: { sd: 0.030, min: 0.150, max: 0.400 },
+      homeRuns: { sd: 8, min: 0, max: 60 },
+      steals: { sd: 7, min: 0, max: 70 },
+    };
+
+    // 正規分布（平均 mean、標準偏差 sd）の乱数を返す共通部品（ボックス＝ミュラー法）
+    function normalRandom(mean, sd) {
+      const u = 1 - Math.random(); // 0 を避ける（log(0) にならないように）
+      const v = Math.random();
+      return mean + sd * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
     }
 
     function pick(list) {
-      return list[randomInt(0, list.length - 1)];
+      return list[Math.floor(Math.random() * list.length)];
     }
 
+    function pickType() {
+      let rest = Math.random() * PLAYER_TYPES.reduce((sum, t) => sum + t.weight, 0);
+      return PLAYER_TYPES.find((t) => (rest -= t.weight) < 0);
+    }
+
+    function rollStat(key, mean) {
+      const { sd, min, max } = STATS[key];
+      return Math.min(max, Math.max(min, normalRandom(mean, sd)));
+    }
+
+    // type は画面には出さない裏側のデータ
     function generatePlayer() {
+      const type = pickType();
       return {
         name: `${pick(FAMILY_NAMES)} ${pick(GIVEN_NAMES)}`,
-        average: randomInt(230, 340) / 1000,
-        homeRuns: randomInt(0, 45),
-        steals: randomInt(0, 50),
+        type: type.type,
+        average: Math.round(rollStat('average', type.average) * 1000) / 1000,
+        homeRuns: Math.round(rollStat('homeRuns', type.homeRuns)),
+        steals: Math.round(rollStat('steals', type.steals)),
       };
     }
 
