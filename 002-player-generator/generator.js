@@ -3,10 +3,14 @@
 // average は打率の平均、averageSd は打率のばらつき
 // homeRuns / steals は [中央値, 広がり]。広がりが大きいほど右（多い側）に長い分布になる
 const PLAYER_TYPES = [
-  { type: '平均', weight: 50, average: 0.250, averageSd: 0.030, homeRuns: [4, 0.95], steals: [2.5, 1.2] },
-  { type: '巧打', weight: 20, average: 0.268, averageSd: 0.028, homeRuns: [3.5, 0.9], steals: [3, 1.1] },
-  { type: '俊足', weight: 15, average: 0.256, averageSd: 0.023, homeRuns: [2, 0.8], steals: [15, 0.6] },
-  { type: '長打', weight: 15, average: 0.247, averageSd: 0.038, homeRuns: [17, 0.55], steals: [1.2, 1.0] },
+  { type: '平均', weight: 38, average: 0.250, averageSd: 0.030, homeRuns: [4, 0.95], steals: [2.5, 1.2] },
+  { type: '巧打', weight: 17, average: 0.268, averageSd: 0.028, homeRuns: [3.5, 0.9], steals: [3, 1.1] },
+  { type: '俊足', weight: 13, average: 0.256, averageSd: 0.023, homeRuns: [2, 0.8], steals: [15, 0.6] },
+  { type: '長打', weight: 13, average: 0.247, averageSd: 0.038, homeRuns: [17, 0.55], steals: [1.2, 1.0] },
+  { type: '出塁', weight: 10, average: 0.265, averageSd: 0.025, homeRuns: [3.5, 0.9], steals: [4, 1.0] },
+  { type: '荒削り', weight: 7, average: 0.222, averageSd: 0.030, homeRuns: [13, 0.65], steals: [3, 1.1] },
+  // 希少枠。independent: true は3因子の相関を使わないので、長打と俊足を両立できる
+  { type: '万能', weight: 2, average: 0.295, averageSd: 0.022, homeRuns: [25, 0.3], steals: [25, 0.35], independent: true },
 ];
 // min と max で打ち止めにする
 const LIMITS = {
@@ -25,7 +29,8 @@ function normalRandom(mean, sd) {
 }
 
 // 標準正規分布の乱数を、CORRELATION の相関を持つ3つの因子にする
-function rollFactors() {
+function rollFactors(independent) {
+  if (independent) return { power: normalRandom(0, 1), contact: normalRandom(0, 1), speed: normalRandom(0, 1) };
   const { powerSpeed, powerContact, contactSpeed } = CORRELATION;
   const power = normalRandom(0, 1);
   const contactOwn = Math.sqrt(1 - powerContact ** 2);
@@ -81,7 +86,7 @@ function skewedCount([median, spread], factor, limit) {
 // type は画面には出さない裏側のデータ
 function generatePlayer() {
   const type = pickType();
-  const factors = rollFactors();
+  const factors = rollFactors(type.independent);
   const average = clamp(type.average + type.averageSd * factors.contact, LIMITS.average);
   return {
     name: generateName(),
