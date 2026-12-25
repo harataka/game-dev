@@ -17,14 +17,16 @@
     ol { list-style: none; margin: 0; padding: 0; }
     li { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; padding: 0.4rem;
          border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; user-select: none;
-         -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+         -webkit-user-select: none; -webkit-touch-callout: none; }
+    #lineup li { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #lineup li.selected { border-color: #ffd700; box-shadow: 0 0 0 2px #ffd700; background: #2a2710; }
     li.dragging { position: fixed; z-index: 10; box-sizing: border-box; margin: 0; transform: scale(1.04);
                   border-color: #fff; background: #333; cursor: grabbing;
                   box-shadow: 0 0.6rem 1.5rem #000, 0 0 0.75rem rgba(255, 255, 255, 0.25); }
     li.placeholder { border: 2px dashed #777; background: transparent; box-sizing: border-box; }
     /* つまみの上ではスクロールさせず、ドラッグとして扱う */
     .handle { flex: none; width: 2.5rem; align-self: stretch; display: grid; place-items: center;
-              font-size: 1.5rem; touch-action: none; }
+              font-size: 1.5rem; touch-action: none; cursor: grab; }
     .order { flex: none; width: 1.5rem; text-align: center; font-size: 1.25rem; font-weight: bold; }
     .info { flex: 1; min-width: 0; }
     .name { font-size: 1.1rem; }
@@ -38,6 +40,11 @@
     .value.blue { color: #6fd3ff; }
     .move { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.4rem; }
     .move:disabled { opacity: 0.25; }
+    #toast { position: fixed; left: 50%; top: 0.5rem; z-index: 20; transform: translateX(-50%);
+             display: flex; align-items: center; gap: 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; white-space: nowrap;
+             color: #111; background: #fff; border-radius: 999px; box-shadow: 0 0.4rem 1rem #000; }
+    #toast[hidden] { display: none; }
+    #undo { padding: 0.4rem 1rem; border-radius: 999px; color: #fff; background: #111; }
     #auto { display: block; margin: 0 auto 1rem; padding: 0.6rem 2rem; border-radius: 999px; }
     #simulate { display: block; margin: 1rem auto; padding: 0.6rem 2rem; border-radius: 999px; }
     h2 { font-size: 1.1rem; text-align: center; margin: 1.5rem 0 0.5rem; }
@@ -60,7 +67,7 @@
     </header>
     <button id="reroll" type="button">選手を引き直す</button>
     <button id="auto" type="button">オート並び替え</button>
-    <p class="note">カードを長押し（≡ はすぐ）でドラッグして並び替え</p>
+    <p class="note">2人を順にタップで入れ替え／≡ をドラッグで移動</p>
     <ol id="lineup"></ol>
     <button id="simulate" type="button">この打順でシミュレーション（1,000試合）</button>
     <div id="result" aria-live="polite"></div>
@@ -69,6 +76,11 @@
     <ol id="records"></ol>
     <button id="clear" type="button">全部削除</button>
   </main>
+
+  <div id="toast" role="status" hidden>
+    <span>引き直しました</span>
+    <button id="undo" type="button">元に戻す</button>
+  </div>
 
   <script src="names-data.js"></script>
   <script src="generator.js"></script>
