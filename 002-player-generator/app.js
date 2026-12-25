@@ -56,6 +56,7 @@ function hideUndo() {
 
 function render() {
   hideUndo();
+  selected = null;
   // 打順や選手が変わったら、前の結果は消す
   result.replaceChildren();
   list.replaceChildren(...lineup.map((player, i) => {
@@ -64,6 +65,7 @@ function render() {
 
     const handle = element('span', 'handle', '≡');
     card.addEventListener('pointerdown', (event) => pressCard(event, card));
+    card.addEventListener('click', (event) => tapCard(event, card));
 
     const stats = element('div', 'stats');
     stats.append(
@@ -83,46 +85,43 @@ function render() {
   }));
 }
 
-// 指で掴むまでの長押し時間（ミリ秒）と、その間に許すぶれ（px）
-const HOLD_MS = 250;
-const MOVE_TOLERANCE = 8;
 let dragging = false;
+let selected = null; // 2タップ入れ替えで、1人目に選んだ選手
 
 // ドラッグ中だけ画面スクロールを止める（passive: false でないと止められない）
 list.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
 // 長押しで出るメニューを抑える
 list.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// ≡ はすぐ掴む。それ以外の場所は、指なら長押し、マウスなら少し動かすと掴む。
-// 長押しの前に指を動かした場合は、通常の画面スクロールになる
+// ドラッグは ≡ だけ。カードのほかの場所は、スクロールかタップになる
 function pressCard(event, card) {
-  if (!event.isPrimary || event.button !== 0 || dragging || event.target.closest('button')) return;
-  if (event.target.closest('.handle')) {
-    event.preventDefault();
-    startDrag(event.pointerId, card, event.clientY);
+  if (!event.isPrimary || event.button !== 0 || dragging || !event.target.closest('.handle')) return;
+  event.preventDefault();
+  hideUndo();
+  select(null);
+  startDrag(event.pointerId, card, event.clientY);
+}
+
+function select(player) {
+  selected = player;
+  for (const card of list.children) card.classList.toggle('selected', card.player === player);
+}
+
+// 1人目をタップで選び、2人目をタップで入れ替える。同じ選手をもう一度タップすると解除
+function tapCard(event, card) {
+  if (dragging || event.target.closest('button, .handle')) return;
+  hideUndo();
+  if (!selected || selected === card.player) {
+    select(selected ? null : card.player);
     return;
   }
-  const touch = event.pointerType === 'touch';
-  let timer = 0;
-  const cancel = () => {
-    clearTimeout(timer);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', cancel);
-    window.removeEventListener('pointercancel', cancel);
-  };
-  const grab = () => {
-    cancel();
-    if (card.isConnected && !dragging) startDrag(event.pointerId, card, event.clientY);
-  };
-  const onMove = (e) => {
-    if (e.pointerId !== event.pointerId) return;
-    if (Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) <= MOVE_TOLERANCE) return;
-    if (touch) cancel(); else grab();
-  };
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', cancel);
-  window.addEventListener('pointercancel', cancel);
-  if (touch) timer = setTimeout(grab, HOLD_MS);
+  const from = lineup.indexOf(selected);
+  const to = lineup.indexOf(card.player);
+  [lineup[from], lineup[to]] = [lineup[to], lineup[from]];
+  render();
+  bounce(list.children[from]);
+  bounce(list.children[to]);
+  vibrate(10);
 }
 
 const SLIDE_MS = 160;
