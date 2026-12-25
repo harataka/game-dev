@@ -45,7 +45,17 @@ function moveButton(label, ariaLabel, from, to) {
   return button;
 }
 
+const toast = document.getElementById('toast');
+let previousLineup = null; // 引き直す直前の9人
+
+// 「元に戻す」は、次の操作をしたら消す
+function hideUndo() {
+  toast.hidden = true;
+  previousLineup = null;
+}
+
 function render() {
+  hideUndo();
   // 打順や選手が変わったら、前の結果は消す
   result.replaceChildren();
   list.replaceChildren(...lineup.map((player, i) => {
@@ -278,6 +288,7 @@ function statsText(stats) {
 }
 
 function simulate() {
+  hideUndo();
   const stats = simulateLineup(lineup);
   const rank = addRecord(lineup, stats);
   const saved = saveRecords();
@@ -342,9 +353,19 @@ clearButton.addEventListener('click', () => {
 renderRecords();
 
 function reroll() {
+  if (dragging) return;
+  const before = lineup;
   lineup = generateLineup();
   render();
+  previousLineup = before;
+  toast.hidden = false;
 }
+
+document.getElementById('undo').addEventListener('click', () => {
+  if (dragging || !previousLineup) return;
+  lineup = previousLineup;
+  render();
+});
 
 document.getElementById('reroll').addEventListener('click', reroll);
 document.getElementById('auto').addEventListener('click', () => {
@@ -353,3 +374,4 @@ document.getElementById('auto').addEventListener('click', () => {
   render();
 });
 reroll();
+hideUndo(); // 最初の表示には、戻る先がない

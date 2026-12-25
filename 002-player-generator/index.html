@@ -38,6 +38,11 @@
     .value.blue { color: #6fd3ff; }
     .move { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 0.4rem; }
     .move:disabled { opacity: 0.25; }
+    #toast { position: fixed; left: 50%; bottom: 1rem; z-index: 20; transform: translateX(-50%);
+             display: flex; align-items: center; gap: 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; white-space: nowrap;
+             color: #111; background: #fff; border-radius: 999px; box-shadow: 0 0.4rem 1rem #000; }
+    #toast[hidden] { display: none; }
+    #undo { padding: 0.4rem 1rem; border-radius: 999px; color: #fff; background: #111; }
     #auto { display: block; margin: 0 auto 1rem; padding: 0.6rem 2rem; border-radius: 999px; }
     #simulate { display: block; margin: 1rem auto; padding: 0.6rem 2rem; border-radius: 999px; }
     h2 { font-size: 1.1rem; text-align: center; margin: 1.5rem 0 0.5rem; }
@@ -69,6 +74,11 @@
     <ol id="records"></ol>
     <button id="clear" type="button">全部削除</button>
   </main>
+
+  <div id="toast" role="status" hidden>
+    <span>引き直しました</span>
+    <button id="undo" type="button">元に戻す</button>
+  </div>
 
   <script src="names-data.js"></script>
   <script src="generator.js"></script>
