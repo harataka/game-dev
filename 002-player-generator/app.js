@@ -30,7 +30,7 @@ function statElement(className, label, key, value, text) {
 
 // 古い記録には年齢などがないので、ある項目だけを並べる
 function metaText(player) {
-  return player.age ? `${player.age}歳` : '';
+  return [player.position, player.age && `${player.age}歳`].filter(Boolean).join('・');
 }
 
 function moveButton(label, ariaLabel, from, to) {
@@ -259,7 +259,7 @@ const percent = (rate) => `${(rate * 100).toFixed(1)}%`;
 // Top10に入れば記録して順位を返す。入らなければ 0
 function addRecord(players, stats) {
   // 裏の能力値も保存する（呼び出して再シミュレーションすると同じ結果になる）
-  const snapshot = players.map(({ name, age, average, homeRuns, steals, eye, clutch }) => ({ name, age, average, homeRuns, steals, eye, clutch }));
+  const snapshot = players.map(({ name, position, age, average, homeRuns, steals, eye, clutch }) => ({ name, position, age, average, homeRuns, steals, eye, clutch }));
   const key = JSON.stringify(snapshot);
   const same = records.findIndex((r) => JSON.stringify(r.players) === key);
   if (same >= 0) return same + 1;

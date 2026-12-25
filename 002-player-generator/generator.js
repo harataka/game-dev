@@ -174,11 +174,40 @@ function generatePlayer() {
   });
 }
 
+// 守備位置（指＝DH）。投手は対象外
+const POSITIONS = ['捕', '一', '二', '三', '遊', '左', '中', '右', '指'];
+// タイプごとの「イメージに合う」守備位置。ここにないタイプは、どこでも同じ出やすさ
+const TYPE_POSITIONS = {
+  長打: ['一', '三', '指', '左', '右'],
+  荒削り: ['一', '三', '指', '左', '右', '捕'],
+  俊足: ['中', '遊', '二', '左', '右'],
+  巧打: ['二', '遊', '三', '左'],
+  出塁: ['二', '一', '左', '中', '捕'],
+  万能: ['中', '遊', '三', '右'],
+};
+// イメージに合う位置の、合わない位置に対する出やすさ。小さくすると意外な組み合わせが増える
+const POSITION_FIT_WEIGHT = 4.5;
+
+// 9人に守備位置を重複なく割り当てる
+function assignPositions(players) {
+  const free = [...POSITIONS];
+  // イメージのあるタイプから先に選ぶ（同じ中では順番をランダムにする）
+  const order = players
+    .map((player) => ({ player, key: (TYPE_POSITIONS[player.type] ? 0 : 1) + Math.random() }))
+    .sort((a, b) => a.key - b.key);
+  for (const { player } of order) {
+    const fits = TYPE_POSITIONS[player.type];
+    player.position = pickWeighted(free, (position) => (fits && fits.includes(position) ? POSITION_FIT_WEIGHT : 1));
+    free.splice(free.indexOf(player.position), 1);
+  }
+  return players;
+}
+
 function generateLineup(size = 9) {
   const players = [];
   while (players.length < size) {
     const player = generatePlayer();
     if (!players.some((p) => p.name === player.name)) players.push(player);
   }
-  return players;
+  return assignPositions(players);
 }
