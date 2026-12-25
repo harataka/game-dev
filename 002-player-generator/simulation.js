@@ -1,27 +1,33 @@
 // 打線シミュレーション。画面には触れず、数値を返すだけ
 // 成績を打席結果の確率に直すための定数。得点が現実とずれる場合はここを調整する
 const MODEL = {
-  walk: 0.085,         // 四球の確率（全選手共通）
+  walk: 0.090,         // 標準的な選手の四球の確率
+  walkPerEye: 0.025,   // 選球眼1あたりの四球の確率の増減
+  walkMin: 0.03,       // 四球の確率の下限と上限
+  walkMax: 0.17,
+  clutchBoost: 0.08,   // チャンス1あたりの、得点圏での安打の増減（割合）
   seasonPA: 550,       // 本塁打数・盗塁数は、この打席数での成績とみなす
   seasonOnFirst: 150,  // 1シーズンに一塁へ出る回数の目安
-  doubleShare: 0.18,   // 本塁打以外の安打のうち二塁打
+  doubleShare: 0.21,   // 本塁打以外の安打のうち二塁打
   tripleShare: 0.02,   // 同じく三塁打
   doublePlay: 0.12,    // 走者一塁・2死未満の凡打が併殺になる確率
   sacrificeFly: 0.25,  // 走者三塁・2死未満の凡打で生還する確率
-  advanceOnOut: 0.25,  // 走者二塁・2死未満の凡打で三塁へ進む確率
-  secondScores: 0.60,  // 単打で二塁走者が生還する確率
+  advanceOnOut: 0.30,  // 走者二塁・2死未満の凡打で三塁へ進む確率
+  secondScores: 0.65,  // 単打で二塁走者が生還する確率
   firstToThird: 0.25,  // 単打で一塁走者が三塁へ進む確率
   firstScores: 0.40,   // 二塁打で一塁走者が生還する確率
 };
 
 // 選手の成績 → 打席結果の確率と走力
+// eye（選球眼）と clutch（チャンス）がない選手は、標準の 0 として扱う
 function toBatter(player) {
+  const walk = Math.min(MODEL.walkMax, Math.max(MODEL.walkMin, MODEL.walk + MODEL.walkPerEye * (player.eye || 0)));
   const homeRun = player.homeRuns / MODEL.seasonPA;
-  const hit = Math.max(homeRun, player.average * (1 - MODEL.walk));
+  const hit = Math.max(homeRun, player.average * (1 - walk));
   const other = hit - homeRun;
   const success = Math.min(0.85, 0.60 + player.steals * 0.004);
-  return {
-    walk: MODEL.walk,
+  const batter = {
+    walk,
     homeRun,
     triple: other * MODEL.tripleShare,
     double: other * MODEL.doubleShare,
@@ -30,6 +36,11 @@ function toBatter(player) {
     stealSuccess: success,
     speed: Math.min(1, player.steals / 40), // 走塁で次の塁を狙う力（0〜1）
   };
+  // 得点圏（二塁か三塁に走者）の打席では、四球以外の安打の確率を増減する
+  const boost = 1 + MODEL.clutchBoost * (player.clutch || 0);
+  batter.scoring = { ...batter };
+  for (const key of ['homeRun', 'triple', 'double', 'single']) batter.scoring[key] *= boost;
+  return batter;
 }
 
 function rollOutcome(batter, random) {
@@ -57,7 +68,7 @@ function playGame(batters, random) {
     while (outs < 3) {
       const batter = batters[next];
       next = (next + 1) % batters.length;
-      const outcome = rollOutcome(batter, random);
+      const outcome = rollOutcome(second || third ? batter.scoring : batter, random);
       if (outcome === 'walk') {
         if (first) {
           if (second) { if (third) runs++; third = second; }

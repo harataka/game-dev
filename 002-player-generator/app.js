@@ -251,7 +251,8 @@ const percent = (rate) => `${(rate * 100).toFixed(1)}%`;
 
 // Top10に入れば記録して順位を返す。入らなければ 0
 function addRecord(players, stats) {
-  const snapshot = players.map(({ name, average, homeRuns, steals }) => ({ name, average, homeRuns, steals }));
+  // 裏の能力値も保存する（呼び出して再シミュレーションすると同じ結果になる）
+  const snapshot = players.map(({ name, average, homeRuns, steals, eye, clutch }) => ({ name, average, homeRuns, steals, eye, clutch }));
   const key = JSON.stringify(snapshot);
   const same = records.findIndex((r) => JSON.stringify(r.players) === key);
   if (same >= 0) return same + 1;
