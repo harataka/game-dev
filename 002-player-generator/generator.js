@@ -188,16 +188,36 @@ const TYPE_POSITIONS = {
 // イメージに合う位置の、合わない位置に対する出やすさ。小さくすると意外な組み合わせが増える
 const POSITION_FIT_WEIGHT = 4.5;
 
+// 成績と年齢による守備位置の出やすさの倍率。条件に当てはまるものを掛け合わせる
+const POSITION_RULES = [
+  // 本塁打が多い選手は、一塁・DH に寄る
+  { when: (p) => p.homeRuns >= 20, factors: { 一: 2.5, 指: 2.5, 三: 1.3 } },
+  // 盗塁が多い選手は、中堅・遊撃に寄る
+  { when: (p) => p.steals >= 20, factors: { 中: 3, 遊: 3 } },
+  // ベテランは遊撃・中堅が減り、一塁・DH が増える
+  { when: (p) => p.age >= 35, factors: { 遊: 0.2, 中: 0.2, 二: 0.6, 一: 2.5, 指: 2.5 } },
+];
+
+// その選手が、その守備位置になる出やすさ（タイプ × 成績・年齢）
+function positionWeight(player, position) {
+  const fits = TYPE_POSITIONS[player.type];
+  const typeWeight = fits && fits.includes(position) ? POSITION_FIT_WEIGHT : 1;
+  return POSITION_RULES.reduce(
+    (weight, rule) => (rule.when(player) ? weight * (rule.factors[position] || 1) : weight),
+    typeWeight,
+  );
+}
+
 // 9人に守備位置を重複なく割り当てる
 function assignPositions(players) {
   const free = [...POSITIONS];
-  // イメージのあるタイプから先に選ぶ（同じ中では順番をランダムにする）
+  // 年齢や成績の条件がある選手、次にタイプのイメージがある選手から先に選ぶ（同じ中ではランダム）
+  const priority = (p) => (POSITION_RULES.some((rule) => rule.when(p)) ? 0 : TYPE_POSITIONS[p.type] ? 1 : 2);
   const order = players
-    .map((player) => ({ player, key: (TYPE_POSITIONS[player.type] ? 0 : 1) + Math.random() }))
+    .map((player) => ({ player, key: priority(player) + Math.random() }))
     .sort((a, b) => a.key - b.key);
   for (const { player } of order) {
-    const fits = TYPE_POSITIONS[player.type];
-    player.position = pickWeighted(free, (position) => (fits && fits.includes(position) ? POSITION_FIT_WEIGHT : 1));
+    player.position = pickWeighted(free, (position) => positionWeight(player, position));
     free.splice(free.indexOf(player.position), 1);
   }
   return players;
