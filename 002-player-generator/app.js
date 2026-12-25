@@ -28,6 +28,11 @@ function statElement(className, label, key, value, text) {
   return el;
 }
 
+// 古い記録には年齢などがないので、ある項目だけを並べる
+function metaText(player) {
+  return player.age ? `${player.age}歳` : '';
+}
+
 function moveButton(label, ariaLabel, from, to) {
   const button = element('button', 'move', label);
   button.type = 'button';
@@ -57,7 +62,9 @@ function render() {
       statElement('steals', '盗塁 ', 'steals', player.steals, player.steals),
     );
     const info = element('div', 'info');
-    info.append(element('div', 'name', player.name), stats);
+    const title = element('div', 'title');
+    title.append(element('span', 'name', player.name), element('span', 'meta', metaText(player)));
+    info.append(title, stats);
 
     card.append(handle, element('span', 'order', i + 1), info,
       moveButton('↑', `${player.name}を上へ`, i, i - 1),
@@ -252,7 +259,7 @@ const percent = (rate) => `${(rate * 100).toFixed(1)}%`;
 // Top10に入れば記録して順位を返す。入らなければ 0
 function addRecord(players, stats) {
   // 裏の能力値も保存する（呼び出して再シミュレーションすると同じ結果になる）
-  const snapshot = players.map(({ name, average, homeRuns, steals, eye, clutch }) => ({ name, average, homeRuns, steals, eye, clutch }));
+  const snapshot = players.map(({ name, age, average, homeRuns, steals, eye, clutch }) => ({ name, age, average, homeRuns, steals, eye, clutch }));
   const key = JSON.stringify(snapshot);
   const same = records.findIndex((r) => JSON.stringify(r.players) === key);
   if (same >= 0) return same + 1;
@@ -298,7 +305,7 @@ function renderRecords() {
     const item = element('li', '');
     const details = element('details', '');
     details.append(element('summary', '', '打順を見る'), ...record.players.map((p, n) =>
-      element('div', '', `${n + 1}. ${p.name} ${formatAverage(p.average)} 本塁打 ${p.homeRuns} 盗塁 ${p.steals}`)));
+      element('div', '', `${n + 1}. ${p.name} ${metaText(p)} ${formatAverage(p.average)} 本塁打 ${p.homeRuns} 盗塁 ${p.steals}`)));
     const actions = element('div', 'actions');
     actions.append(
       actionButton('呼び出す', () => {
