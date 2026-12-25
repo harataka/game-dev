@@ -51,12 +51,13 @@ function rollOutcome(batter, random) {
   return 'out';
 }
 
-// 9イニングを1試合ぶん進めて、得点を返す。塁には走者（打者データ）か null が入る
-function playGame(batters, random) {
-  let runs = 0;
+// 1つの打線の攻撃。呼ぶたびに1イニング進めて、その回の得点を返す（打順は回をまたいで続く）
+// 塁には走者（打者データ）か null が入る
+function createOffense(batters, random) {
   let next = 0;
   const chance = (p) => random() < p;
-  for (let inning = 0; inning < 9; inning++) {
+  return () => {
+    let runs = 0;
     let outs = 0;
     let first = null, second = null, third = null;
     // 一塁に出た走者の盗塁
@@ -114,7 +115,15 @@ function playGame(batters, random) {
         if (second && !third && chance(MODEL.advanceOnOut)) { third = second; second = null; }
       }
     }
-  }
+    return runs;
+  };
+}
+
+// 9イニングを1試合ぶん進めて、得点を返す
+function playGame(batters, random) {
+  const inning = createOffense(batters, random);
+  let runs = 0;
+  for (let i = 0; i < 9; i++) runs += inning();
   return runs;
 }
 
