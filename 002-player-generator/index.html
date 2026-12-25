@@ -58,12 +58,25 @@
     .actions button, #clear { padding: 0.4rem 1rem; border-radius: 0.4rem; }
     #records details { font-size: 0.85rem; color: #ccc; margin-top: 0.4rem; }
     #clear { display: block; margin: 0 auto; }
+    #tournament { display: block; margin: 0.5rem auto 1rem; padding: 0.6rem 2rem; border-radius: 999px; }
+    h3 { font-size: 1rem; margin: 1rem 0 0.5rem; color: #ccc; }
+    .champion { text-align: center; font-size: 1.3rem; font-weight: bold; color: #ffd700; }
+    .match, .team { margin-bottom: 0.5rem; padding: 0.5rem 0.6rem; border: 1px solid #555;
+                    border-radius: 0.5rem; background: #1c1c1c; }
+    .side { display: flex; justify-content: space-between; color: #999; }
+    .side.winner { color: #fff; font-weight: bold; }
+    .runs { font-variant-numeric: tabular-nums; }
+    .match details { margin-top: 0.3rem; font-size: 0.85rem; color: #ccc; }
+    .score-wrap { overflow-x: auto; }
+    .score { border-collapse: collapse; white-space: nowrap; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+    .score th, .score td { border: 1px solid #555; padding: 0.15rem 0.3rem; text-align: center; }
+    .member { margin-top: 0.4rem; }
   </style>
 </head>
 <body>
   <main>
     <header>
-      <p id="version">PR #19</p>
+      <p id="version">PR #20</p>
       <p id="number">No.002</p>
       <h1>選手＆成績生成</h1>
     </header>
@@ -73,6 +86,10 @@
     <ol id="lineup"></ol>
     <button id="simulate" type="button">この打順でシミュレーション（1,000試合）</button>
     <div id="result" aria-live="polite"></div>
+    <h2>8チームトーナメント</h2>
+    <p class="note">8チームを作って自動で打順を組み、勝ち抜き戦をします（結果は保存されません）</p>
+    <button id="tournament" type="button">トーナメントを開催する</button>
+    <div id="tournament-result"></div>
     <h2>得点期待値 Top10</h2>
     <p id="notice" class="note"></p>
     <ol id="records"></ol>
@@ -89,5 +106,7 @@
   <script src="simulation.js"></script>
   <script src="lineup.js"></script>
   <script src="app.js"></script>
+  <script src="tournament.js"></script>
+  <script src="tournament-view.js"></script>
 </body>
 </html>
