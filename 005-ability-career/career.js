@@ -92,3 +92,39 @@ function makeRecord(player) {
     best: stats,
   };
 }
+
+const QUALIFIED_PA = 443; // 規定打席
+const HIT_MARKS = [500, 1000, 1500, 2000, 2500];
+const HOMER_MARKS = [50, 100, 200, 300, 400, 500];
+
+// 年ごとの節目の出来事。i 番目が i+1 年目の一覧。その年までの成績だけで決まる
+function milestones(player) {
+  const done = new Set();
+  const first = (list, key, ok, text) => {
+    if (ok && !done.has(key)) { done.add(key); list.push(text); }
+  };
+  let hits = 0, homeRuns = 0, mostHomers = 0;
+  return player.years.map((s, i) => {
+    const list = [];
+    first(list, 'hit', s.hits > 0, 'プロ初安打');
+    first(list, 'homer', s.homeRuns > 0, 'プロ初本塁打');
+    first(list, 'regular', s.games >= 100, 'レギュラー定着（100試合出場）');
+    first(list, 'qualified', s.plateAppearances >= QUALIFIED_PA, '初の規定打席到達');
+    if (s.plateAppearances >= QUALIFIED_PA && s.average >= 0.3) list.push(`打率${s.average.toFixed(3).replace(/^0/, '')}の3割打者`);
+    if (s.homeRuns >= 30) list.push(`${s.homeRuns}本塁打の大暴れ`);
+    else if (s.homeRuns >= 10 && s.homeRuns > mostHomers) list.push(`自己最多の${s.homeRuns}本塁打`);
+    if (s.steals >= 30) list.push(`${s.steals}盗塁で足を見せつける`);
+    mostHomers = Math.max(mostHomers, s.homeRuns);
+    for (const mark of HIT_MARKS) if (hits < mark && hits + s.hits >= mark) list.push(`通算${mark}安打`);
+    for (const mark of HOMER_MARKS) if (homeRuns < mark && homeRuns + s.homeRuns >= mark) list.push(`通算${mark}本塁打`);
+    hits += s.hits;
+    homeRuns += s.homeRuns;
+    if (i === player.years.length - 1) list.push(`${s.age}歳でユニフォームを脱ぐ`);
+    return list;
+  });
+}
+
+// 歴代記録の並び順に使う、通算の成績の大きさ
+const recordValue = (r) => r.hits + 3 * r.homeRuns + 0.5 * (r.rbi + r.steals);
+// 成績のよい順に max 件を残す
+const keepBest = (records, max) => [...records].sort((a, b) => recordValue(b) - recordValue(a)).slice(0, max);

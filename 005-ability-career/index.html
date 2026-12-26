@@ -30,6 +30,8 @@
     .rank-S { color: #ff6b6b; } .rank-A { color: #ffd700; } .rank-B { color: #ff9933; } .rank-C { color: #7ee787; }
     .rank-D { color: #6ecbff; } .rank-E { color: #ddd; } .rank-F, .rank-G { color: #888; }
     small.up { color: #7ee787; } small.down { color: #ff7b72; }
+    .event { margin: 0.5rem 0 0; font-size: 0.85rem; color: #ffd700; }
+    .events { margin: 0; padding-left: 1.1rem; font-size: 0.8rem; line-height: 1.6; }
     .scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
     th, td { border-bottom: 1px solid #333; padding: 0.25rem 0.15rem; text-align: right; white-space: nowrap; }
@@ -41,23 +43,23 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #32</p>
+    <p id="version">PR #33</p>
     <p id="number">No.005</p>
     <h1>能力値と野球人生</h1>
     <p class="note">同期入団の7人から主役を選び、その野球人生を見届けます。素質は生まれつきで変わりません。能力は素質から育ち、やがて衰えます。ランクは S が最高、G が最低です。</p>
     <p id="notice" class="note"></p>
     <div id="main"></div>
-    <h2>歴代記録</h2>
+    <h2>歴代記録（通算成績のよい順に10人）</h2>
     <div id="records"></div>
     <button id="restart" type="button">新しい7人にする</button>
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 乱数と名前は 002 の部品を使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=32"></script>
-  <script src="../002-player-generator/generator.js?v=32"></script>
-  <script src="abilities.js?v=32"></script>
-  <script src="season.js?v=32"></script>
-  <script src="career.js?v=32"></script>
-  <script src="app.js?v=32"></script>
+  <script src="../002-player-generator/names-data.js?v=33"></script>
+  <script src="../002-player-generator/generator.js?v=33"></script>
+  <script src="abilities.js?v=33"></script>
+  <script src="season.js?v=33"></script>
+  <script src="career.js?v=33"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>
