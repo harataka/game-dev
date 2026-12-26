@@ -8,7 +8,7 @@ const PERSON = {
   peakLevel: [1.0, 0.12], // ピークで届く力
   rise: [0.5, 0.12],    // ピークの10年前は、どれだけ力が足りないか
   hold: 2,              // ピークを保つ年数
-  decline: 0.04, accel: 0.006, // 衰えの速さと、その加速
+  decline: 0.03, accel: 0.004, // 衰えの速さと、その加速
 };
 // ルートは、入団する年齢だけを決める（[年齢, 出やすさ]）
 const ROUTES = {
@@ -23,8 +23,12 @@ const SCOUT = {
   ageError: [[18, 2.5], [22, 1.5], [25, 1.0]],          // ピーク年齢の読みの外れ幅
   learn: 5,  // 入団してこの年数がたつと、球団は本当の力を見抜く
 };
+// 衰えの速さの、タイプごとの倍率（小さいほど長持ち。書いていないタイプは 1）
+const TYPE_FADE = { 長打: 0.7, 荒削り: 0.8, 出塁: 0.8, 万能: 0.8 };
+// from 歳からは、それまでで一番よかった年の力に応じて、戦力外の線が下がる（実績のある選手は待ってもらえる）
+const VETERAN = { from: 30, rate: 0.5, max: 1.5 };
 const PASS_LINE = -1.2;   // 指名される評価の下限（力は、lineup.js の総合力）
-const KEEP_LINE = -0.6;   // 在籍を続けられる評価の下限（仮の戦力外ルール）
+const KEEP_LINE = -0.4;   // 在籍を続けられる評価の下限（仮の戦力外ルール）
 const GRACE_YEARS = 3;    // 入団からこの年数は切られない
 const ACE_SCORE = 1.0;    // 本当のピークがこれ以上なら「主力級」
 const STAR_LINES = [-0.4, 0.3, 1.4, 3.0]; // 見立てのピークがこれ以上なら ★2〜★5
@@ -103,7 +107,7 @@ function createCandidate(entryAge) {
     peakAge: Math.round(clamp(normalRandom(...PERSON.peakAge), { min: 22, max: 34 })),
     peakLevel: clamp(normalRandom(...PERSON.peakLevel), { min: 0.7, max: 1.35 }),
     rise: clamp(normalRandom(...PERSON.rise), { min: 0.2, max: 0.8 }),
-    fade: Math.exp(normalRandom(0, 0.3)), // 衰え方の個人差
+    fade: (TYPE_FADE[talent.type] || 1) * Math.exp(normalRandom(0, 0.3)), // 衰え方の、タイプと個人の差
   };
   const peakScore = strengthAt(talent, growth, growth.peakAge);
   const scout = {
@@ -115,12 +119,12 @@ function createCandidate(entryAge) {
 }
 
 // 球団が在籍を続けさせるか。年数がたつほど、見立てが本当の力に近づく
-function keeps(candidate, age, years) {
+function keeps(candidate, age, years, best) {
   const { talent, growth, peakScore, scout } = candidate;
   const known = Math.min(1, years / SCOUT.learn);
   const expected = scout.peakScore + (peakScore - scout.peakScore) * known;
   const expectedAge = scout.peakAge + (growth.peakAge - scout.peakAge) * known;
-  return evaluate(strengthAt(talent, growth, age), expected, expectedAge, age) >= KEEP_LINE;
+  return evaluate(strengthAt(talent, growth, age), expected, expectedAge, age) >= KEEP_LINE - (age >= VETERAN.from ? Math.min(VETERAN.max, VETERAN.rate * Math.max(0, best)) : 0);
 }
 
 const starsOf = (score) => 1 + STAR_LINES.filter((line) => score >= line).length;
@@ -150,10 +154,12 @@ function createLife(routeKey, entryYear) {
   const { entryAge } = growth;
   const seasons = [];
   let retireAge = null;
+  let best = -Infinity; // それまでで一番よかった年の力
   for (let age = entryAge; age <= LAST_AGE; age++) {
     seasons.push(seasonStats(talent, levelAt(growth, age), age));
     const years = age - entryAge + 1;
-    if (retireAge === null && years >= GRACE_YEARS && !keeps(candidate, age, years)) retireAge = age;
+    best = Math.max(best, strengthAt(talent, growth, age));
+    if (retireAge === null && years >= GRACE_YEARS && !keeps(candidate, age, years, best)) retireAge = age;
   }
   const birthYear = entryYear - entryAge;
   return {
