@@ -1,6 +1,9 @@
 // 能力値から1年の成績を作る。画面には触れない（abilities.js を先に読み込む）
 
 const SEASON_GAMES = 143;
+// 出番の競争。レギュラー級でも、打撃の総合力が center を大きく超えないと、出場が floor 割まで減る
+const COMPETITION = { center: 56, width: 5, floor: 0.45 };
+const STARTER_GAMES = 80; // これより少ない年は、レギュラーと呼ばず控えにする
 // 隠しの内部パラメーター。素質から決まる
 const stabilityOf = (player) => player.base.mental / 99;   // 安定感：成績のブレを小さくする
 const staminaOf = (player) => player.base.physical / 99;   // スタミナ：試合数と、後半の失速
@@ -34,7 +37,7 @@ function roleOf(skills) {
 // 安打以外の四球の割合、打率、本塁打と盗塁（550打席あたり）の、能力から決まる中心の値
 const expected = (skills) => ({
   walk: 0.035 + 0.0012 * skills.eye,
-  average: 0.157 + 0.0016 * skills.meet + 0.00025 * skills.eye,
+  average: 0.135 + 0.0016 * skills.meet + 0.00025 * skills.eye,
   homeRuns: 42 * (skills.power / 99) ** 2.4,
   steals: 48 * (skills.run / 99) ** 3,
 });
@@ -48,10 +51,13 @@ function playSeason(player, skills, age) {
   // 力がある選手ほど多く出る。体が弱いと欠場が増える
   const regular = 1 / (1 + Math.exp(-(battingValue(skills) - 39) / 5));
   const health = clamp(0.7 + 0.32 * stamina - Math.max(0, age - 33) * 0.015 + normalRandom(0, 0.09), { min: 0.25, max: 1 });
-  const role = roleOf(skills);
+  let role = roleOf(skills);
+  const { center: rival, width, floor } = COMPETITION;
+  const playShare = floor + (1 - floor) / (1 + Math.exp(-(battingValue(skills) - rival) / width));
   const special = ROLES[role].need ? ROLES[role] : null;
   const games = special ? Math.round(clamp(special.games * health * Math.exp(normalRandom(0, 0.15)), { min: 10, max: SEASON_GAMES }))
-    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health, { min: 0.03, max: 1 }));
+    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health * (role === 'regular' ? playShare : 1), { min: 0.03, max: 1 }));
+  if (role === 'regular' && games < STARTER_GAMES) role = 'bench';
   const plateAppearances = Math.round(games * (special ? special.pa : 1.6 + 2.6 * regular));
   const walks = Math.round(plateAppearances * clamp(center.walk + normalRandom(0, 0.008), { min: 0.02, max: 0.2 }));
   const atBats = plateAppearances - walks;
