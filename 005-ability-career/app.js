@@ -57,9 +57,9 @@ function grades(title, keys, labels, values, before) {
 }
 
 const SKILL_LABELS = Object.fromEntries(SKILL_KEYS.map((key) => [key, SKILLS[key].label]));
-const abilityCard = (base, skills, before) => [
+const abilityCard = (base, skills, before, title = '能力') => [
   grades('素質', BASE_KEYS, BASE_LABELS, base),
-  grades('能力', SKILL_KEYS, SKILL_LABELS, skills, before),
+  grades(title, SKILL_KEYS, SKILL_LABELS, skills, before),
 ];
 
 function table(headers, rows) {
@@ -80,6 +80,15 @@ const totalYears = (player) => player.years.length;
 const yearsSeen = (player) => player.years.slice(0, game.shown);
 const isRetired = (player) => game.shown >= totalYears(player);
 const hero = () => game.players[game.hero];
+
+// カードに出す能力。引退した選手は、衰えた最後の年ではなく、最高の年の能力を出す
+function cardFor(player, before) {
+  const years = yearsSeen(player);
+  if (!years.length) return abilityCard(player.base, player.entrySkills);
+  if (!isRetired(player)) return abilityCard(player.base, years[years.length - 1].skills, before);
+  const best = bestYear(player.years);
+  return abilityCard(player.base, best.skills, null, `能力（最高の年：${best.age}歳）`);
+}
 
 // 年度別成績。classmates を渡すと、同期内順位の列を付ける
 function yearTable(player, years, ranked) {
@@ -109,7 +118,7 @@ function classmate(player, open) {
   const summary = element('summary');
   const state = game.hero === null || !now ? '' : isRetired(player) ? `${now.age}歳で引退` : `${now.age}歳`;
   summary.append(element('span', '', player.name), element('span', 'meta', `${entryText(player)}${state ? `　${state}` : ''}`));
-  box.append(summary, ...abilityCard(player.base, now ? now.skills : player.entrySkills));
+  box.append(summary, ...cardFor(player));
   if (now) box.append(element('p', 'note', totalsText(years)), yearTable(player, years, false));
   return box;
 }
@@ -177,8 +186,8 @@ function renderCareer() {
   const head = element('div', 'player hero');
   head.append(
     element('h2', '', player.name),
-    element('p', 'note', `${entryText(player)}　${!now ? '開幕前' : retired ? `${game.shown}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
-    ...abilityCard(player.base, now ? now.skills : player.entrySkills, years.length > 1 ? years[years.length - 2].skills : null),
+    element('p', 'note', `${entryText(player)}　${!now ? '開幕前' : retired ? `${totalYears(player)}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
+    ...cardFor(player, years.length > 1 ? years[years.length - 2].skills : null),
   );
   if (now?.role) head.append(element('p', 'note', `${now.age}歳の役割：${ROLES[now.role].label}`));
   const events = milestones(player).slice(0, game.shown);

@@ -65,12 +65,14 @@ function createRookie() {
   return player;
 }
 
-// 同期7人。名前は重ならない
+// 同期7人。苗字どうし、名前どうしも重ならない（見間違えないように）
 function createGroup() {
   const players = [];
   while (players.length < GROUP_SIZE) {
     const player = createRookie();
-    if (!players.some((p) => p.name === player.name)) players.push(player);
+    const [family, given] = player.name.split(' ');
+    const clash = players.some((p) => p.name.split(' ')[0] === family || p.name.split(' ')[1] === given);
+    if (!clash) players.push(player);
   }
   return players;
 }

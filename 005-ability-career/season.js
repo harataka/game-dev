@@ -4,6 +4,8 @@ const SEASON_GAMES = 143;
 // 出番の競争。レギュラー級でも、打撃の総合力が center を大きく超えないと、出場が floor 割まで減る
 const COMPETITION = { center: 56, width: 5, floor: 0.45 };
 const STARTER_GAMES = 80; // これより少ない年は、レギュラーと呼ばず控えにする
+// 不振のレギュラーは途中で外される。打率が line を下回った分だけ出場が減る（1分につき1割、最大で floor 割まで）
+const SLUMP = { line: 0.22, perPoint: 10, floor: 0.45 };
 // 隠しの内部パラメーター。素質から決まる
 const stabilityOf = (player) => player.base.mental / 99;   // 安定感：成績のブレを小さくする
 const staminaOf = (player) => player.base.physical / 99;   // スタミナ：試合数と、後半の失速
@@ -72,11 +74,25 @@ function playSeason(player, skills, age) {
   // 代走は打席がなくても走る
   const steals = Math.round(center.steals * (role === 'runner' ? games / SEASON_GAMES : share) * wave(0.2));
   const rbi = Math.round((homeRuns * 1.6 + (hits - homeRuns) * 0.27) * wave(0.1));
-  return {
+  const season = {
     age, role, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
     average: atBats ? hits / atBats : 0,
     onBase: plateAppearances ? (hits + walks) / plateAppearances : 0,
   };
+  return role === 'regular' ? benchForSlump(season) : season;
+}
+
+// 不振の年は、出場も成績の数も減らす（打率と出塁率は変えない）
+function benchForSlump(season) {
+  const keep = clamp(1 - (SLUMP.line - season.average) * SLUMP.perPoint, { min: SLUMP.floor, max: 1 });
+  if (keep === 1) return season;
+  for (const key of ['games', 'plateAppearances', 'atBats', 'hits', 'homeRuns', 'rbi', 'steals', 'walks']) {
+    season[key] = Math.round(season[key] * keep);
+  }
+  season.average = season.atBats ? season.hits / season.atBats : 0;
+  season.onBase = season.plateAppearances ? (season.hits + season.walks) / season.plateAppearances : 0;
+  if (season.games < STARTER_GAMES) season.role = 'bench';
+  return season;
 }
 
 // 守備と肩で防ぐ失点（1年、平均的な守備との差）。将来、リーグに組み込むときに使う。今の画面では使わない
