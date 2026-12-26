@@ -37,13 +37,15 @@
     th, td { border-bottom: 1px solid #333; padding: 0.25rem 0.15rem; text-align: right; white-space: nowrap; }
     th:first-child, td:first-child { text-align: left; }
     tr.best td { color: #ffd700; }
+    #clear-records { display: block; margin: 0.6rem auto 0; color: #ff7b72; }
+    #clear-records[hidden] { display: none; }
     #restart { display: block; margin: 2rem auto 0; color: #aaa; }
     a { color: #aaa; display: block; text-align: center; margin-top: 1.5rem; font-size: 0.85rem; }
   </style>
 </head>
 <body>
   <main>
-    <p id="version">PR #35</p>
+    <p id="version">PR #36</p>
     <p id="number">No.005</p>
     <h1>能力値と野球人生</h1>
     <p class="note">同期入団の7人から主役を選び、その野球人生を見届けます。素質は生まれつきで変わりません。能力は素質から育ち、やがて衰えます。ランクは S が最高、G が最低です。打てなくても、守備・足・代打の一芸で長く残る選手がいます。</p>
@@ -51,15 +53,16 @@
     <div id="main"></div>
     <h2>歴代記録（通算成績のよい順に10人）</h2>
     <div id="records"></div>
+    <button id="clear-records" type="button" hidden>歴代記録を消す</button>
     <button id="restart" type="button">新しい7人にする</button>
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 乱数と名前は 002 の部品を使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=35"></script>
-  <script src="../002-player-generator/generator.js?v=35"></script>
-  <script src="abilities.js?v=35"></script>
-  <script src="season.js?v=35"></script>
-  <script src="career.js?v=35"></script>
-  <script src="app.js?v=35"></script>
+  <script src="../002-player-generator/names-data.js?v=36"></script>
+  <script src="../002-player-generator/generator.js?v=36"></script>
+  <script src="abilities.js?v=36"></script>
+  <script src="season.js?v=36"></script>
+  <script src="career.js?v=36"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>
