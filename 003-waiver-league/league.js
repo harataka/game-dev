@@ -4,6 +4,7 @@ const LEAGUE = {
   teams: 32,
   rookies: 128,
   rounds: 2,                                        // 1年に1チームが補強できる人数
+  gamesPerWin: 2,                                   // 1勝を何試合ぶんの合計点で決めるか。多いほど運が減り、実力差が出る
 };
 const OWN = 0; // teams の中の自チームの番号
 
@@ -57,6 +58,19 @@ function playLeagueGame(first, second, random) {
   }
 }
 
+// 1勝ぶんの勝負。LEAGUE.gamesPerWin 試合の合計点で決め、同点なら決着まで試合を足す。
+// 戻り値は1試合あたりの [first の得点, second の得点]
+function playMatch(first, second, random) {
+  const total = [0, 0];
+  let games = 0;
+  while (games < LEAGUE.gamesPerWin || total[0] === total[1]) {
+    const [a, b] = playLeagueGame(first, second, random);
+    total[0] += a; total[1] += b;
+    games++;
+  }
+  return total.map((runs) => runs / games);
+}
+
 // 全チームが2試合ずつ（先攻と後攻を1回ずつ）戦い、順位順の成績を返す
 function playSeason(teams, random = Math.random) {
   // 自チームは決めた打順のまま、他チームは自動の打順で戦う
@@ -65,7 +79,7 @@ function playSeason(teams, random = Math.random) {
   for (let a = 0; a < teams.length; a++) {
     for (let b = 0; b < teams.length; b++) {
       if (a === b) continue;
-      const [runsA, runsB] = playLeagueGame(batters[a], batters[b], random);
+      const [runsA, runsB] = playMatch(batters[a], batters[b], random);
       table[a].runsFor += runsA; table[a].runsAgainst += runsB;
       table[b].runsFor += runsB; table[b].runsAgainst += runsA;
       table[runsA > runsB ? a : b].wins++;
@@ -73,6 +87,7 @@ function playSeason(teams, random = Math.random) {
     }
   }
   // 勝ち星が同じなら、得失点差、総得点の順で決める
+  table.forEach((row) => { row.runsFor = Math.round(row.runsFor); row.runsAgainst = Math.round(row.runsAgainst); });
   const difference = (row) => row.runsFor - row.runsAgainst;
   table.sort((x, y) => y.wins - x.wins || difference(y) - difference(x) || y.runsFor - x.runsFor || x.tiebreak - y.tiebreak);
   return table.map(({ tiebreak, ...row }) => row);
