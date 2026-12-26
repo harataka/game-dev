@@ -4,8 +4,6 @@ const LEAGUE = {
   teams: 32,
   rookies: 128,
   rounds: 2,                                        // 1年に1チームが補強できる人数
-  pitching: { mean: 3.6, sd: 0.5, min: 2.4, max: 5.0 }, // 投手力（防御率相当。小さいほど強い）
-  pitchingPower: 0.55,                              // 投手力が打者の確率に与える強さ
 };
 const OWN = 0; // teams の中の自チームの番号
 
@@ -26,11 +24,6 @@ function createRookies(usedNames) {
   return rookies.slice(0, LEAGUE.rookies);
 }
 
-function rollPitching() {
-  const { mean, sd, min, max } = LEAGUE.pitching;
-  return Math.round(clamp(normalRandom(mean, sd), { min, max }) * 100) / 100;
-}
-
 const playerAt = (team, position) => team.players.find((p) => p.position === position);
 
 function replacePlayer(team, incoming) {
@@ -43,7 +36,7 @@ function replacePlayer(team, incoming) {
 function createCareer() {
   const used = new Set();
   const teams = [OWN_TEAM_NAME, ...CPU_TEAM_NAMES].map((name) => ({
-    name, pitching: rollPitching(), players: uniqueLineup(used),
+    name, players: uniqueLineup(used),
   }));
   // 自チームは、守備位置ごとに全288人で最も弱い選手を集める。
   // 抜けたチームには、自チーム枠にいた同じ守備位置の選手が入る
@@ -53,18 +46,9 @@ function createCareer() {
     const spare = playerAt(teams[OWN], position);
     replacePlayer(teams[OWN], replacePlayer(weakest, spare));
   }
-  return { version: 1, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
-}
-
-// 相手投手の力で、打者の四球と安打の確率を増減する
-function againstPitching(batter, pitching) {
-  const factor = (pitching / LEAGUE.pitching.mean) ** LEAGUE.pitchingPower;
-  const adjust = (b) => {
-    const result = { ...b };
-    for (const key of ['walk', 'homeRun', 'triple', 'double', 'single']) result[key] *= factor;
-    return result;
-  };
-  return { ...adjust(batter), scoring: adjust(batter.scoring) };
+  // 自チームの players の並びが打順。最初はおすすめの順にしておく
+  teams[OWN].players = autoLineup(teams[OWN].players);
+  return { version: 1, ordered: true, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
 }
 
 // 1試合。first が先攻。9回で同点なら決着まで延長する。戻り値は [先攻の得点, 後攻の得点]
@@ -81,14 +65,13 @@ function playLeagueGame(first, second, random) {
 
 // 全チームが2試合ずつ（先攻と後攻を1回ずつ）戦い、順位順の成績を返す
 function playSeason(teams, random = Math.random) {
-  const batters = teams.map((team) => autoLineup(team.players).map(toBatter));
-  // versus[a][b] は、チーム a の打者がチーム b の投手と対戦するときの確率
-  const versus = batters.map((lineup) => teams.map((rival) => lineup.map((b) => againstPitching(b, rival.pitching))));
+  // 自チームは決めた打順のまま、他チームは自動の打順で戦う
+  const batters = teams.map((team, id) => (id === OWN ? team.players : autoLineup(team.players)).map(toBatter));
   const table = teams.map((_, id) => ({ id, wins: 0, losses: 0, runsFor: 0, runsAgainst: 0, tiebreak: random() }));
   for (let a = 0; a < teams.length; a++) {
     for (let b = 0; b < teams.length; b++) {
       if (a === b) continue;
-      const [runsA, runsB] = playLeagueGame(versus[a][b], versus[b][a], random);
+      const [runsA, runsB] = playLeagueGame(batters[a], batters[b], random);
       table[a].runsFor += runsA; table[a].runsAgainst += runsB;
       table[b].runsFor += runsB; table[b].runsAgainst += runsA;
       table[runsA > runsB ? a : b].wins++;

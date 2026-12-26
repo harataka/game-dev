@@ -23,7 +23,11 @@
     .filters button.on { background: #fff; color: #111; }
     .player { margin-bottom: 0.4rem; padding: 0.45rem 0.6rem; border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; }
     .rookie { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    .selected { border-color: #ffd700; }
+    .selected { border-color: #ffd700; box-shadow: 0 0 0 1px #ffd700; }
+    .row { display: flex; justify-content: space-between; align-items: center; }
+    .moves { display: flex; gap: 0.3rem; }
+    .moves button { padding: 0.35rem 0.75rem; border-color: #666; }
+    .moves button:disabled { opacity: 0.25; }
     .meta { margin-left: 0.5rem; font-size: 0.75rem; color: #aaa; }
     .stats { display: flex; gap: 1rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .gold { color: #ffd700; } .orange { color: #ff9933; } .blue { color: #6ecbff; }
@@ -54,11 +58,12 @@
     <p id="notice" class="note"></p>
     <div id="action"></div>
     <div id="draft"></div>
+    <h2 id="roster-title"></h2>
+    <p id="roster-note" class="note"></p>
+    <div id="roster"></div>
+    <div id="start"></div>
     <h2>チームの歩み</h2>
     <div id="growth"></div>
-    <h2>あなたのチーム</h2>
-    <p id="pitching" class="note"></p>
-    <div id="roster"></div>
     <div id="standings"></div>
     <button id="restart" type="button">最初からやり直す</button>
     <a href="../">作品一覧へ戻る</a>
