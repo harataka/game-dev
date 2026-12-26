@@ -31,7 +31,6 @@
     .meta { margin-left: 0.5rem; font-size: 0.75rem; color: #aaa; }
     .stats { display: flex; gap: 1rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .gold { color: #ffd700; } .orange { color: #ff9933; } .blue { color: #6ecbff; }
-    .stars { margin-left: 0.5rem; font-size: 0.75rem; color: #ffd700; }
     .retire { margin-left: 0.5rem; font-size: 0.75rem; color: #ff7b72; }
     .comment { font-size: 0.8rem; color: #ccc; }
     small { margin-left: 0.15rem; font-size: 0.7rem; }
@@ -55,11 +54,11 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #26</p>
+    <p id="version">PR #27</p>
     <p id="number">No.003</p>
     <h1>ウェーバーリーグ</h1>
     <p id="year"></p>
-    <p class="note">32チームのリーグで、毎年新人を補強して優勝を目指します。最初のあなたのチームは最弱です。選手は年を取り、成長して衰えます。★はスカウトの見立てで、外れることもあります。</p>
+    <p class="note">32チームのリーグで、毎年新人を補強して優勝を目指します。最初のあなたのチームは最弱です。選手は年を取り、成長して衰えます。新人の伸びしろは見えません。スカウトのひと言が手がかりですが、外れることもあります。</p>
     <p id="notice" class="note"></p>
     <div id="action"></div>
     <div id="draft"></div>
@@ -74,14 +73,14 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 生成・試合計算・打順は 002、成長と衰退は 004 の部品をそのまま使う。変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=26"></script>
-  <script src="../002-player-generator/generator.js?v=26"></script>
-  <script src="../002-player-generator/simulation.js?v=26"></script>
-  <script src="../002-player-generator/lineup.js?v=26"></script>
-  <script src="../004-player-lifecycle/lifecycle.js?v=26"></script>
-  <script src="data.js?v=26"></script>
-  <script src="players.js?v=26"></script>
-  <script src="league.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="../002-player-generator/names-data.js?v=27"></script>
+  <script src="../002-player-generator/generator.js?v=27"></script>
+  <script src="../002-player-generator/simulation.js?v=27"></script>
+  <script src="../002-player-generator/lineup.js?v=27"></script>
+  <script src="../004-player-lifecycle/lifecycle.js?v=27"></script>
+  <script src="data.js?v=27"></script>
+  <script src="players.js?v=27"></script>
+  <script src="league.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
