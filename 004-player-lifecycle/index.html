@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>No.004 選手の生涯</title>
+  <style>
+    body { margin: 0; background: #111; color: #fff; font-family: sans-serif; }
+    main { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+    h1 { font-size: 1.4rem; text-align: center; margin: 0.5rem 0; }
+    h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; }
+    #version { margin: 0; text-align: right; font-size: 0.7rem; color: #777; }
+    #number { text-align: center; margin: 0; color: #aaa; }
+    .note { font-size: 0.8rem; color: #aaa; margin: 0.4rem 0; }
+    button { background: none; color: #fff; border: 1px solid #666; border-radius: 999px; padding: 0.45rem 0.9rem;
+             font-size: 0.9rem; touch-action: manipulation; }
+    button.on { background: #fff; color: #111; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 0.5rem 0; }
+    /* 指標の切り替えは、下の2つのグラフの両方に効くので、画面の上に残す */
+    #metrics { position: sticky; top: 0; z-index: 1; background: #111; padding: 0.4rem 0; }
+    svg { display: block; touch-action: pan-y; }
+    .grid { stroke: #2c2c2c; } .axis { fill: #999; font-size: 11px; }
+    .cursor { stroke: #777; } .mark { stroke: #111; stroke-width: 2; }
+    .peak-label { fill: #eee; font-size: 11px; paint-order: stroke; stroke: #111; stroke-width: 3px; }
+    .readout { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; min-height: 2.4em; font-size: 0.8rem; color: #ccc; }
+    i { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.3rem; border-radius: 50%; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+    th, td { border-bottom: 1px solid #333; padding: 0.25rem 0.2rem; text-align: right; vertical-align: top; }
+    th:first-child, td:first-child { text-align: left; }
+    small { display: block; color: #999; font-size: 0.65rem; }
+    .route { white-space: nowrap; }
+    .player { margin-bottom: 0.5rem; padding: 0.5rem 0.6rem; border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; }
+    .player summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .player i { margin-left: 0.3rem; }
+    .meta { margin-left: 0.4rem; font-size: 0.75rem; color: #aaa; }
+    tr.best td { color: #ffd700; }
+    a { color: #aaa; display: block; text-align: center; margin-top: 1.5rem; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p id="version">PR #24</p>
+    <p id="number">No.004</p>
+    <h1>選手の生涯</h1>
+    <p class="note">高卒・大卒・社会人の新人が、歳を重ねて伸び、衰えるようすを調べるページです。</p>
+    <div id="metrics" class="buttons"></div>
+    <h2>ルート別の平均（各2000人）</h2>
+    <div id="average-chart"></div>
+    <div id="average-table"></div>
+    <p class="note">●はピーク。平均は、引退せず全員が続けた場合の値です。</p>
+    <h2>選手を並べて見る（6人まで）</h2>
+    <div class="buttons">
+      <button id="add-highschool" type="button">高卒を追加</button>
+      <button id="add-college" type="button">大卒を追加</button>
+      <button id="add-society" type="button">社会人を追加</button>
+      <button id="reroll" type="button">3人を引き直す</button>
+      <button id="clear" type="button">全部消す</button>
+    </div>
+    <div id="player-chart"></div>
+    <p class="note">名前を開くと、1年ごとの成績が出ます。</p>
+    <div id="players"></div>
+    <a href="../">作品一覧へ戻る</a>
+  </main>
+  <!-- 生成は 002 の部品をそのまま使う。002 の JS を変えたら ?v= も上げる -->
+  <script src="../002-player-generator/names-data.js?v=24"></script>
+  <script src="../002-player-generator/generator.js?v=24"></script>
+  <script src="../002-player-generator/lineup.js?v=24"></script>
+  <script src="lifecycle.js?v=24"></script>
+  <script src="chart.js?v=24"></script>
+  <script src="app.js?v=24"></script>
+</body>
+</html>
