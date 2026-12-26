@@ -86,11 +86,11 @@ function playerElement(life) {
     element('span', 'meta', `${ROUTES[life.route].label}・${life.position}・${life.birthYear}年生まれ`),
     element('div', 'scout', `将来性 ${starText(life.stars)}`),
     element('div', 'comment', life.comment),
-    element('div', 'meta', `${life.growth.entryAge}歳で入団 → ${life.retireAge}歳で退団（${career(life).length}年）`));
+    element('div', 'meta', `${life.growth.entryAge}歳で入団 → ${life.retireAge}歳で退団（${activeSeasons(life).length}年）`));
   const answer = element('p', 'note', `答え合わせ：本当のピークは${life.growth.peakAge}歳（スカウトの読みは${life.scoutPeakAge}歳）。一番打てたのは${best.age}歳です。`);
   const table = element('table', '');
   table.append(row(['年度', '年齢', '打率', '本塁打', '盗塁'], 'th'));
-  for (const season of career(life)) {
+  for (const season of activeSeasons(life)) {
     table.append(row([
       life.entryYear + season.age - life.growth.entryAge,
       `${season.age}歳${season === best ? ' ★' : ''}`,
@@ -107,7 +107,7 @@ function renderPlayers() {
     chart.replaceChildren(element('p', 'note', '上のボタンで選手を追加してください'));
   } else {
     drawChart(chart, players.map((life) => ({
-      name: life.name.split(' ')[0], color: COLORS[life.route], rows: career(life),
+      name: life.name.split(' ')[0], color: COLORS[life.route], rows: activeSeasons(life),
       mark: () => bestSeason(life).age,
       label: (peak) => `${life.name.split(' ')[0]} ${peak.age}歳`,
     })), metric);

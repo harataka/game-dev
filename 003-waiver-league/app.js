@@ -1,8 +1,10 @@
 // 画面の描画と操作、保存（league.js を先に読み込む）
-const STORAGE_KEY = '003-career';
+const STORAGE_KEY = '003-career-v2'; // 成長・衰退を入れる前の保存データは、別の名前のまま残る
+const OLD_STORAGE_KEY = '003-career';
 const byId = (id) => document.getElementById(id);
 let career;
 let positionFilter = '全';
+let sortByFuture = false; // 新人の並べ方
 let chosen = null; // 指名の確認中の新人
 let swapping = null; // 打順の入れ替えで、1人目に選んだ番号
 
@@ -27,12 +29,23 @@ const TIER_CLASSES = ['gold', 'orange', 'blue'];
 function playerElement(player, heading) {
   const box = element('div', 'player');
   const title = element('div', '');
-  title.append(element('span', '', heading), element('span', 'meta', `${player.position}・${player.age}歳`));
+  title.append(
+    element('span', '', heading),
+    element('span', 'meta', `${player.position}・${player.age}歳・${ROUTES[player.route].label}`),
+    element('span', 'stars', '★'.repeat(playerStars(player))),
+  );
+  if (player.retiring) title.append(element('span', 'retire', '引退'));
   const stats = element('div', 'stats');
+  // 引退しない選手は、去年からの増減を添える
+  const change = (key) => {
+    if (!player.previous || player.retiring) return null;
+    const value = Math.round(player[key] * (key === 'average' ? 1000 : 1)) - Math.round(player.previous[key] * (key === 'average' ? 1000 : 1));
+    return value ? element('small', value > 0 ? 'up' : 'down', `${value > 0 ? '▲' : '▼'}${Math.abs(value)}`) : null;
+  };
   const stat = (label, key, text) => {
     const tier = TIERS[key].findIndex((min) => player[key] >= min);
     const el = element('span', '', label);
-    el.append(element('span', TIER_CLASSES[tier] || '', text));
+    el.append(element('span', TIER_CLASSES[tier] || '', text), change(key) || '');
     return el;
   };
   stats.append(
@@ -55,12 +68,10 @@ function save() {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && saved.version === 1 && saved.teams.length === LEAGUE.teams) {
-      // 打順を設定できる前の保存データは、おすすめの順にそろえる
-      if (!saved.ordered) {
-        saved.teams[OWN].players = autoLineup(saved.teams[OWN].players);
-        saved.ordered = true;
-      }
+    if (saved && saved.version === 2 && saved.teams.length === LEAGUE.teams) {
+      // JSON には -Infinity が残らないので、実績なしに戻す
+      const players = [...saved.teams.flatMap((t) => t.players), ...(saved.draft ? saved.draft.rookies : [])];
+      players.forEach((p) => { if (p.best === null) p.best = -Infinity; });
       return saved;
     }
   } catch (error) { /* 読めないときは新しく始める */ }
@@ -156,6 +167,7 @@ function rookieElement(rookie) {
   const difference = gain(rookie);
   const box = playerElement(rookie, rookie.name);
   box.classList.add('rookie');
+  box.append(element('div', 'comment', rookie.comment));
   box.append(element('div', difference > 0 ? 'gain up' : 'gain', `総合差 ${signed(difference, 1)}（今の${rookie.position}：${current.name}）`));
   if (rookie === chosen) {
     box.classList.add('selected');
@@ -203,8 +215,15 @@ function renderDraft() {
   }
   const rookies = draft.rookies
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
-    .sort((a, b) => gain(b) - gain(a));
-  box.append(filters, ...rookies.map(rookieElement));
+    .sort((a, b) => (sortByFuture ? playerStars(b) - playerStars(a) : 0) || gain(b) - gain(a));
+  const sorts = element('div', 'filters');
+  for (const [label, future] of [['今の力の順', false], ['★の順', true]]) {
+    sorts.append(button(label, future === sortByFuture ? 'on' : '', () => {
+      sortByFuture = future;
+      renderDraft();
+    }));
+  }
+  box.append(filters, sorts, ...rookies.map(rookieElement));
 }
 
 function renderGrowth() {
@@ -266,6 +285,9 @@ byId('restart').addEventListener('click', () => {
 career = load();
 if (career) render();
 else {
+  if (localStorage.getItem(OLD_STORAGE_KEY)) {
+    byId('notice').textContent = '成長と衰退が入ったため、新しいキャリアで始めます';
+  }
   career = createCareer();
   finishTurn();
 }
