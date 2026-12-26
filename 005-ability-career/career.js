@@ -10,8 +10,11 @@ const ROUTES = [
   { label: '社会人', weight: 25, ages: [[22, 2], [23, 3], [24, 2.5], [25, 2], [26, 1.5], [27, 1], [28, 0.7], [29, 0.5]] },
 ];
 // 引退の線：年齢が上がるほど、高い力が必要になる [年齢, 総合力]
-const RETIRE_LINE = [[20, 22], [24, 36], [28, 44], [32, 48], [36, 52], [40, 59], [43, 66]];
-const RETIRE_NOISE = 5;
+const RETIRE_LINE = [[20, 22], [24, 42], [28, 50], [32, 54], [36, 55], [40, 59], [43, 66]];
+const RETIRE_NOISE = 2;
+// 好成績（規定打席に届き、打率か本塁打がこの値以上）の年は、引退しない。
+// ただし veteranAge 以上は、veteranQuit の確率で、余力を残して引退することがある
+const GOOD_YEAR = { average: 0.27, homeRuns: 15, veteranAge: 38, veteranQuit: 0.15 };
 const DRAFT_LINE = 27; // 指名される最低限の力（若いほど、将来を見込んで下がる）
 
 function lineAt(age) {
@@ -23,10 +26,13 @@ function lineAt(age) {
   return v + (w - v) * ((age - a) / (b - a));
 }
 
+const isGoodYear = (s) => s.plateAppearances >= QUALIFIED_PA && (s.average >= GOOD_YEAR.average || s.homeRuns >= GOOD_YEAR.homeRuns);
+
 // その年の成績がよければ残りやすく、悪ければ引退しやすい
 function retires(skills, season, age, year) {
   if (age >= LAST_AGE) return true;
   if (year < MIN_YEARS) return false;
+  if (isGoodYear(season) && !(age >= GOOD_YEAR.veteranAge && Math.random() < GOOD_YEAR.veteranQuit)) return false;
   // 打撃の線に届かなくても、一芸があれば、起用される年齢のうちは残る
   const special = specialtyOf(skills);
   if (special && age + normalRandom(0, 1.5) <= ROLES[special].until) return false;
