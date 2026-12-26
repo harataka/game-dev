@@ -7,23 +7,6 @@ const LEAGUE = {
 };
 const OWN = 0; // teams の中の自チームの番号
 
-// 名前が重ならない打線（9人、守備位置は重複なし）を作る
-function uniqueLineup(usedNames) {
-  let players;
-  do {
-    players = generateLineup();
-  } while (players.some((p) => usedNames.has(p.name)));
-  players.forEach((p) => usedNames.add(p.name));
-  return players;
-}
-
-// 新人。9人ずつ作って人数分を取る
-function createRookies(usedNames) {
-  const rookies = [];
-  while (rookies.length < LEAGUE.rookies) rookies.push(...uniqueLineup(usedNames));
-  return rookies.slice(0, LEAGUE.rookies);
-}
-
 const playerAt = (team, position) => team.players.find((p) => p.position === position);
 
 function replacePlayer(team, incoming) {
@@ -33,10 +16,20 @@ function replacePlayer(team, incoming) {
   return outgoing;
 }
 
+// 開幕時の9人に守備位置を重複なく割り当てる
+function assignActivePositions(players) {
+  assignPositions(players);
+  players.forEach((p) => { p.life.talent.position = p.position; });
+  return players;
+}
+
+const allNames = (teams) => new Set(teams.flatMap((team) => team.players.map((p) => p.name)));
+
 function createCareer() {
   const used = new Set();
   const teams = [OWN_TEAM_NAME, ...CPU_TEAM_NAMES].map((name) => ({
-    name, players: uniqueLineup(used),
+    name,
+    players: assignActivePositions(POSITIONS.map(() => createActivePlayer(1, used))),
   }));
   // 自チームは、守備位置ごとに全288人で最も弱い選手を集める。
   // 抜けたチームには、自チーム枠にいた同じ守備位置の選手が入る
@@ -48,7 +41,7 @@ function createCareer() {
   }
   // 自チームの players の並びが打順。最初はおすすめの順にしておく
   teams[OWN].players = autoLineup(teams[OWN].players);
-  return { version: 1, ordered: true, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
+  return { version: 2, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
 }
 
 // 1試合。first が先攻。9回で同点なら決着まで延長する。戻り値は [先攻の得点, 後攻の得点]
@@ -91,28 +84,32 @@ function runSeason(career) {
   const { wins, losses } = standings[rank - 1];
   career.history.push({ year: career.year, wins, losses, rank, champion: career.teams[standings[0].id].name });
   career.standings = standings;
-  const used = new Set(career.teams.flatMap((team) => team.players.map((p) => p.name)));
+  // オフ。42歳で戦った選手は引退し、ほかは1歳年を取る
+  for (const player of career.teams.flatMap((team) => team.players)) {
+    if (player.age >= LAST_AGE) player.retiring = true;
+    else ageOneYear(player);
+  }
   career.draft = {
     order: standings.map((row) => row.id).reverse(), // 下位から
     next: 0,
-    rookies: createRookies(used),
+    rookies: createRookies(career.year + 1, allNames(career.teams), LEAGUE.rookies),
     moves: [],
   };
   career.phase = 'draft';
   advanceDraft(career);
 }
 
-// その守備位置で一番強い新人（いなければ undefined）
+// その守備位置で一番値打ちのある新人（いなければ undefined）
 function bestRookie(rookies, position) {
   return rookies.filter((p) => p.position === position)
-    .reduce((best, p) => (!best || overallScore(p) > overallScore(best) ? p : best), undefined);
+    .reduce((best, p) => (!best || teamValue(p) > teamValue(best) ? p : best), undefined);
 }
 
-// 他チームの指名：弱い守備位置から順に見て、今より強い新人がいれば取る
+// 他チームの指名：値打ちの低い守備位置から順に見て、上回る新人がいれば取る
 function chooseForCpu(team, rookies) {
-  for (const current of [...team.players].sort((a, b) => overallScore(a) - overallScore(b))) {
+  for (const current of [...team.players].sort((a, b) => teamValue(a) - teamValue(b))) {
     const rookie = bestRookie(rookies, current.position);
-    if (rookie && overallScore(rookie) > overallScore(current)) return rookie;
+    if (rookie && teamValue(rookie) > teamValue(current)) return rookie;
   }
   return null;
 }
@@ -138,10 +135,27 @@ function advanceDraft(career) {
     draft.next++;
   }
   if (draft.next < total) return;
+  fillRetired(career);
   career.lastMoves = draft.moves.filter((move) => move.team === OWN);
   career.draft = null;
   career.year++;
   career.phase = 'ready';
+}
+
+// 指名で埋まらなかった引退選手の穴は、指名の回数を使わずに新人で埋める
+function fillRetired(career) {
+  const { draft } = career;
+  career.teams.forEach((team, id) => {
+    for (const player of team.players.filter((p) => p.retiring)) {
+      let rookie = bestRookie(draft.rookies, player.position);
+      if (!rookie) {
+        [rookie] = createRookies(career.year + 1, allNames(career.teams), 1);
+        rookie.position = player.position;
+        draft.rookies.push(rookie);
+      }
+      signRookie(career, id, rookie);
+    }
+  });
 }
 
 // 自チームの指名。rookie が null なら見送る

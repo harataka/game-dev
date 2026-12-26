@@ -180,9 +180,9 @@ function createLife(routeKey, entryYear) {
 }
 
 // 現役の年だけ
-const career = (life) => life.seasons.filter((s) => s.age <= life.retireAge);
+const activeSeasons = (life) => life.seasons.filter((s) => s.age <= life.retireAge);
 // 総合力が最も高かった年
-const bestSeason = (life) => career(life).reduce((a, b) => (overallScore(b) > overallScore(a) ? b : a));
+const bestSeason = (life) => activeSeasons(life).reduce((a, b) => (overallScore(b) > overallScore(a) ? b : a));
 
 // ルートごとの、年齢ごとの平均成績（退団を考えず、全員が続けた場合）と在籍の割合、指名された選手の傾向
 function routeCurve(routeKey, count) {
@@ -207,8 +207,8 @@ function routeCurve(routeKey, count) {
   const mean = (value) => lives.reduce((sum, life) => sum + value(life), 0) / count;
   const summary = {
     entryAge: mean((l) => l.growth.entryAge),
-    years: mean((l) => career(l).length),
-    short: share((l) => career(l).length <= 5),
+    years: mean((l) => activeSeasons(l).length),
+    short: share((l) => activeSeasons(l).length <= 5),
     ace: share((l) => l.peakScore >= ACE_SCORE),
   };
   return { rows, summary };
