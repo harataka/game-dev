@@ -17,6 +17,18 @@ const TASTES = {
 const YOUTH = { age: 27, perYear: 0.25 };          // 若手重視：この年齢より若いほど、1歳ごとに加点
 const MISREAD = { now: 2.8, peak: 4.0, insight: 0.7 }; // 精度が低いときのノイズ幅と、高いチームが本当のピークに近づける割合
 
+// 上位に入ると、目利きが鈍る。一度下がった精度は戻らない。floor より下には下げない
+const DULLING = { top: 4, step: 0.05, floor: 0.2 };
+
+// standings は順位順の成績。自チーム（0番）は対象外
+function dullScouts(teams, standings) {
+  for (const { id } of standings.slice(0, DULLING.top)) {
+    if (id === 0) continue;
+    const team = teams[id];
+    team.skill = Math.max(Math.min(team.skill, DULLING.floor), team.skill - DULLING.step);
+  }
+}
+
 // values を count 個になるまで繰り返して、混ぜる
 function dealOut(values, count) {
   const cards = Array.from({ length: count }, (_, i) => values[i % values.length]);

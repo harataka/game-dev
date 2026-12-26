@@ -113,6 +113,7 @@ function runSeason(career) {
   const { wins, losses } = standings[rank - 1];
   career.history.push({ year: career.year, wins, losses, rank, champion: career.teams[standings[0].id].name });
   career.standings = standings;
+  dullScouts(career.teams, standings);
   // オフ。42歳で戦った選手は引退し、ほかは1歳年を取る
   for (const player of career.teams.flatMap((team) => team.players)) {
     if (player.age >= LAST_AGE) player.retiring = true;
