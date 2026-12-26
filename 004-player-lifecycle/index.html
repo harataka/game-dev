@@ -33,6 +33,8 @@
     .player summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .player i { margin-left: 0.3rem; }
     .meta { margin-left: 0.4rem; font-size: 0.75rem; color: #aaa; }
+    .scout { margin-top: 0.2rem; font-size: 0.85rem; color: #ffd700; }
+    .comment { font-size: 0.8rem; color: #ddd; }
     tr.best td { color: #ffd700; }
     a { color: #aaa; display: block; text-align: center; margin-top: 1.5rem; font-size: 0.85rem; }
   </style>
@@ -42,12 +44,15 @@
     <p id="version">PR #24</p>
     <p id="number">No.004</p>
     <h1>選手の生涯</h1>
-    <p class="note">高卒・大卒・社会人の新人が、歳を重ねて伸び、衰えるようすを調べるページです。</p>
+    <p class="note">高卒・大卒・社会人の新人が、歳を重ねて伸び、衰えるようすを調べるページです。ピークの年齢は本人しだいで、ルートは入団する年齢を決めます。指名されるのは、今の力と伸びの見込みがスカウトの合格点に届いた人だけです。</p>
     <div id="metrics" class="buttons"></div>
-    <h2>ルート別の平均（各2000人）</h2>
+    <h2>ルート別の平均（指名された各2000人）</h2>
     <div id="average-chart"></div>
     <div id="average-table"></div>
-    <p class="note">●はピーク。平均は、引退せず全員が続けた場合の値です。</p>
+    <p class="note">●はピーク。平均は、退団せず全員が続けた場合の値です。</p>
+    <h2>指名された選手の傾向</h2>
+    <div id="trend-table"></div>
+    <p class="note">「主力級」は、本当のピークの力が高い選手の割合。退団は仮のルール（3年目以降、評価が下がると切られる）です。</p>
     <h2>選手を並べて見る（6人まで）</h2>
     <div class="buttons">
       <button id="add-highschool" type="button">高卒を追加</button>
@@ -62,11 +67,11 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 生成は 002 の部品をそのまま使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=24"></script>
-  <script src="../002-player-generator/generator.js?v=24"></script>
-  <script src="../002-player-generator/lineup.js?v=24"></script>
-  <script src="lifecycle.js?v=24"></script>
-  <script src="chart.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="../002-player-generator/names-data.js?v=24b"></script>
+  <script src="../002-player-generator/generator.js?v=24b"></script>
+  <script src="../002-player-generator/lineup.js?v=24b"></script>
+  <script src="lifecycle.js?v=24b"></script>
+  <script src="chart.js?v=24b"></script>
+  <script src="app.js?v=24b"></script>
 </body>
 </html>

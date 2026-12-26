@@ -10,7 +10,7 @@ const SAMPLE = 2000;   // 平均の曲線に使う人数（ルートごと）
 const MAX_PLAYERS = 6;
 const byId = (id) => document.getElementById(id);
 let metric = METRICS[0];
-const curves = Object.keys(ROUTES).map((key) => ({ key, rows: routeCurve(key, SAMPLE) }));
+const curves = Object.keys(ROUTES).map((key) => ({ key, ...routeCurve(key, SAMPLE) }));
 let players = [];
 
 function element(tag, className, text) {
@@ -63,7 +63,18 @@ function renderAverage() {
     table.append(row([routeName(key), metric.format(rows[0][metric.key]), best, at(33), at(37)]));
   }
   byId('average-table').replaceChildren(table);
+
+  const trend = element('table', '');
+  trend.append(row(['ルート', '入団年齢', '在籍', '5年以内に退団', '主力級'], 'th'));
+  const percent = (value) => `${Math.round(value * 100)}%`;
+  for (const { key, summary } of curves) {
+    trend.append(row([routeName(key), `${summary.entryAge.toFixed(1)}歳`, `${summary.years.toFixed(1)}年`,
+      percent(summary.short), percent(summary.ace)]));
+  }
+  byId('trend-table').replaceChildren(trend);
 }
+
+const starText = (stars) => '★'.repeat(stars) + '☆'.repeat(5 - stars);
 
 function playerElement(life) {
   const best = bestSeason(life);
@@ -73,7 +84,10 @@ function playerElement(life) {
   dot.style.background = COLORS[life.route];
   summary.append(dot, element('span', '', life.name),
     element('span', 'meta', `${ROUTES[life.route].label}・${life.position}・${life.birthYear}年生まれ`),
-    element('div', 'meta', `${life.growth.entryAge}歳で入団 → ピーク ${best.age}歳 → ${life.retireAge}歳で引退（${career(life).length}年）`));
+    element('div', 'scout', `将来性 ${starText(life.stars)}`),
+    element('div', 'comment', life.comment),
+    element('div', 'meta', `${life.growth.entryAge}歳で入団 → ${life.retireAge}歳で退団（${career(life).length}年）`));
+  const answer = element('p', 'note', `答え合わせ：本当のピークは${life.growth.peakAge}歳（スカウトの読みは${life.scoutPeakAge}歳）。一番打てたのは${best.age}歳です。`);
   const table = element('table', '');
   table.append(row(['年度', '年齢', '打率', '本塁打', '盗塁'], 'th'));
   for (const season of career(life)) {
@@ -83,7 +97,7 @@ function playerElement(life) {
       METRICS[0].format(season.average), season.homeRuns, season.steals,
     ], 'td', season === best ? 'best' : ''));
   }
-  details.append(summary, table);
+  details.append(summary, answer, table);
   return details;
 }
 
