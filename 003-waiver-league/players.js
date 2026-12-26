@@ -96,8 +96,6 @@ function outlook(player) {
   };
 }
 
-const playerStars = (player) => starsOf(outlook(player).peakScore);
-
 // 他チームが選手を比べるときの値打ち。今の力＋伸びの見込みに、30歳からは実績を足す
 function teamValue(player) {
   if (player.retiring) return -Infinity;

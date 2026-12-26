@@ -4,7 +4,6 @@ const OLD_STORAGE_KEY = '003-career';
 const byId = (id) => document.getElementById(id);
 let career;
 let positionFilter = '全';
-let sortByFuture = false; // 新人の並べ方
 let chosen = null; // 指名の確認中の新人
 let swapping = null; // 打順の入れ替えで、1人目に選んだ番号
 
@@ -32,7 +31,6 @@ function playerElement(player, heading) {
   title.append(
     element('span', '', heading),
     element('span', 'meta', `${player.position}・${player.age}歳・${ROUTES[player.route].label}`),
-    element('span', 'stars', '★'.repeat(playerStars(player))),
   );
   if (player.retiring) title.append(element('span', 'retire', '引退'));
   const stats = element('div', 'stats');
@@ -215,15 +213,8 @@ function renderDraft() {
   }
   const rookies = draft.rookies
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
-    .sort((a, b) => (sortByFuture ? playerStars(b) - playerStars(a) : 0) || gain(b) - gain(a));
-  const sorts = element('div', 'filters');
-  for (const [label, future] of [['今の力の順', false], ['★の順', true]]) {
-    sorts.append(button(label, future === sortByFuture ? 'on' : '', () => {
-      sortByFuture = future;
-      renderDraft();
-    }));
-  }
-  box.append(filters, sorts, ...rookies.map(rookieElement));
+    .sort((a, b) => gain(b) - gain(a));
+  box.append(filters, ...rookies.map(rookieElement));
 }
 
 function renderGrowth() {
