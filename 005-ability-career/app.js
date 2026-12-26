@@ -136,14 +136,35 @@ function renderPick() {
 // 主役の引退を見届けたら、歴代記録に残す（1回だけ）
 function saveRecord() {
   if (game.saved || game.hero === null || !isRetired(hero())) return;
-  write(RECORD_KEY, [makeRecord(hero()), ...read(RECORD_KEY, [])].slice(0, RECORD_MAX));
+  const record = makeRecord(hero());
+  const kept = keepBest([record, ...read(RECORD_KEY, [])], RECORD_MAX);
+  write(RECORD_KEY, kept);
   game.saved = true;
+  game.recordRank = kept.indexOf(record) + 1; // 10位に入らなければ 0
 }
 
 function advance(years) {
   game.shown = years;
   saveRecord();
   finishTurn();
+}
+
+// 同期7人の通算成績を並べて、主役が何位だったかを見せる。全員の野球人生を見終わってから出す
+function answerElements(player) {
+  const totals = game.players.map((p) => ({
+    p, years: p.years.length,
+    hits: sumOf(p.years, 'hits'), homeRuns: sumOf(p.years, 'homeRuns'), rbi: sumOf(p.years, 'rbi'), steals: sumOf(p.years, 'steals'),
+  })).sort((a, b) => b.hits - a.hits);
+  const own = totals.find((t) => t.p === player);
+  const rank = (key) => 1 + totals.filter((t) => t[key] > own[key]).length;
+  return [
+    element('h2', '', '同期の答え合わせ'),
+    element('p', 'summary', `あなたが選んだ ${player.name} は、7人中　安打 ${rank('hits')}位・本塁打 ${rank('homeRuns')}位`),
+    table(['選手', '年数', '安打', '本', '点', '盗'], totals.map((t) => ({
+      className: t.p === player ? 'best' : '',
+      cells: [t.p.name, t.years, t.hits, t.homeRuns, t.rbi, t.steals],
+    }))),
+  ];
 }
 
 function renderCareer() {
@@ -159,6 +180,10 @@ function renderCareer() {
     element('p', 'note', `${entryText(player)}　${!now ? '開幕前' : retired ? `${game.shown}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
     ...abilityCard(player.base, now ? now.skills : player.entrySkills, years.length > 1 ? years[years.length - 2].skills : null),
   );
+  const events = milestones(player).slice(0, game.shown);
+  if (now && events[events.length - 1].length) {
+    head.append(element('p', 'event', `今年の出来事：${events[events.length - 1].join('／')}`));
+  }
   box.append(head);
 
   if (retired) {
@@ -166,7 +191,8 @@ function renderCareer() {
     box.append(
       element('p', 'summary', totalsText(player.years)),
       element('p', 'note center', `最高の年：${best.age}歳　打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点`),
-      element('p', 'note center', '歴代記録に残しました'),
+      element('p', 'note center', game.recordRank === 0 ? `歴代${RECORD_MAX}位以内に届かず、記録には残りませんでした`
+        : `歴代記録に残りました${game.recordRank ? `（${game.recordRank}位）` : ''}`),
     );
   } else {
     const buttons = element('div', 'buttons');
@@ -176,6 +202,18 @@ function renderCareer() {
     );
     box.append(buttons);
     if (years.length) box.append(element('p', 'note center', totalsText(years)));
+  }
+
+  const longest = Math.max(...game.players.map(totalYears));
+  if (retired && game.shown >= longest) box.append(...answerElements(player));
+  else if (retired) box.append(button('同期のその後を見届けて、答え合わせをする', 'wide', () => advance(longest)));
+
+  if (events.some((list) => list.length)) {
+    const log = element('ul', 'events');
+    events.forEach((list, i) => {
+      if (list.length) log.append(element('li', '', `${i + 1}年目（${player.years[i].age}歳）　${list.join('／')}`));
+    });
+    box.append(element('h2', '', '野球人生の出来事'), log);
   }
 
   if (now) {
@@ -192,21 +230,15 @@ function renderCareer() {
     box.append(element('h2', '', `${game.shown}年目の同期`), table(['選手', '打率', '本', '試'], rows));
   }
 
-  // 主役が引退したあとも、同期の野球は続けて見られる
-  const longest = Math.max(...game.players.map(totalYears));
-  if (retired && game.shown < longest) {
-    box.append(button('同期のその後を最後まで見る', 'wide', () => advance(longest)));
-  }
-
   box.append(element('h2', '', 'ほかの同期'), ...game.players.filter((p) => p !== player).map((p) => classmate(p, false)));
 }
 
 function renderRecords() {
-  const records = read(RECORD_KEY, []);
-  byId('records').replaceChildren(...(records.length ? records.map((record) => {
+  const records = keepBest(read(RECORD_KEY, []), RECORD_MAX);
+  byId('records').replaceChildren(...(records.length ? records.map((record, i) => {
     const box = element('details', 'player');
     const summary = element('summary');
-    summary.append(element('span', '', record.name), element('span', 'meta', `${record.hits}安打 ${record.homeRuns}本 ${record.rbi}打点`));
+    summary.append(element('span', '', `${i + 1}. ${record.name}`), element('span', 'meta', `${record.hits}安打 ${record.homeRuns}本 ${record.rbi}打点`));
     const { best } = record;
     box.append(
       summary,
