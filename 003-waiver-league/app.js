@@ -4,6 +4,7 @@ const byId = (id) => document.getElementById(id);
 let career;
 let positionFilter = '全';
 let chosen = null; // 指名の確認中の新人
+let swapping = null; // 打順の入れ替えで、1人目に選んだ番号
 
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -54,7 +55,14 @@ function save() {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && saved.version === 1 && saved.teams.length === LEAGUE.teams) return saved;
+    if (saved && saved.version === 1 && saved.teams.length === LEAGUE.teams) {
+      // 打順を設定できる前の保存データは、おすすめの順にそろえる
+      if (!saved.ordered) {
+        saved.teams[OWN].players = autoLineup(saved.teams[OWN].players);
+        saved.ordered = true;
+      }
+      return saved;
+    }
   } catch (error) { /* 読めないときは新しく始める */ }
   return null;
 }
@@ -65,6 +73,7 @@ const signed = (value, digits = 0) => `${value > 0 ? '+' : value < 0 ? '−' : '
 
 function finishTurn() {
   chosen = null;
+  swapping = null;
   save();
   render();
 }
@@ -83,12 +92,63 @@ function renderAction() {
   if (career.lastMoves.length) {
     box.append(element('p', 'note', `今年の補強：${career.lastMoves.map((m) => `${m.in.position} ${m.out.name} → ${m.in.name}`).join('、')}`));
   }
-  box.append(button(`${career.year}年目のシーズンを戦う`, 'primary', () => {
-    runSeason(career);
-    positionFilter = '全';
-    finishTurn();
-    scrollTo(0, 0);
+}
+
+function swapPlayers(i, j) {
+  const { players } = career.teams[OWN];
+  [players[i], players[j]] = [players[j], players[i]];
+  finishTurn();
+}
+
+// 打順の一覧。シーズン前は、2人を順にタップするか ↑↓ で並び替えられる
+function renderRoster() {
+  const editable = career.phase === 'ready';
+  const { players } = career.teams[OWN];
+  byId('roster-title').textContent = editable ? `${career.year}年目の打順を決める` : 'あなたのチーム';
+  byId('roster-note').textContent = editable ? '2人を順にタップで入れ替え／↑↓で1つずつ移動' : '打順は、次のシーズンの前に変えられます';
+  byId('roster').replaceChildren(...players.map((player, i) => {
+    const card = playerElement(player, `${i + 1}. ${player.name}`);
+    if (!editable) return card;
+    card.classList.add('rookie');
+    if (i === swapping) card.classList.add('selected');
+    card.addEventListener('click', () => {
+      if (swapping === null || swapping === i) {
+        swapping = swapping === i ? null : i;
+        renderRoster();
+      } else swapPlayers(swapping, i);
+    });
+    const moves = element('div', 'moves');
+    for (const [label, step, name] of [['↑', -1, '上へ'], ['↓', 1, '下へ']]) {
+      const move = button(label, '', (event) => {
+        event.stopPropagation();
+        swapPlayers(i, i + step);
+      });
+      move.disabled = i + step < 0 || i + step >= players.length;
+      move.setAttribute('aria-label', `${player.name}を${name}`);
+      moves.append(move);
+    }
+    const row = element('div', 'row');
+    const info = element('div', '');
+    info.append(...card.childNodes);
+    row.append(info, moves);
+    card.append(row);
+    return card;
   }));
+  const start = byId('start');
+  start.replaceChildren();
+  if (!editable) return;
+  start.append(
+    button('おすすめの打順にする', 'sub', () => {
+      career.teams[OWN].players = autoLineup(players);
+      finishTurn();
+    }),
+    button(`${career.year}年目のシーズンを戦う`, 'primary', () => {
+      runSeason(career);
+      positionFilter = '全';
+      finishTurn();
+      scrollTo(0, 0);
+    }),
+  );
 }
 
 function rookieElement(rookie) {
@@ -167,12 +227,6 @@ function renderGrowth() {
   byId('growth').replaceChildren(...(rows.length ? rows.reverse() : [element('p', 'note', 'まだ記録はありません')]));
 }
 
-function renderRoster() {
-  const team = career.teams[OWN];
-  byId('pitching').textContent = `投手力（防御率相当・固定）：${team.pitching.toFixed(2)}　打順は自動で組みます`;
-  byId('roster').replaceChildren(...autoLineup(team.players).map((p, i) => playerElement(p, `${i + 1}. ${p.name}`)));
-}
-
 function renderStandings() {
   const box = byId('standings');
   box.replaceChildren();
@@ -183,10 +237,10 @@ function renderStandings() {
     tr.append(...cells.map((text) => element(tag, '', text)));
     return tr;
   };
-  table.append(row(['順位', 'チーム', '勝', '敗', '得失点', '投手力'], '', 'th'));
+  table.append(row(['順位', 'チーム', '勝', '敗', '得失点'], '', 'th'));
   career.standings.forEach((r, i) => {
     const team = career.teams[r.id];
-    table.append(row([i + 1, team.name, r.wins, r.losses, signed(r.runsFor - r.runsAgainst), team.pitching.toFixed(2)], r.id === OWN ? 'own' : ''));
+    table.append(row([i + 1, team.name, r.wins, r.losses, signed(r.runsFor - r.runsAgainst)], r.id === OWN ? 'own' : ''));
   });
   const details = element('details', '');
   details.append(element('summary', '', `${career.history.length}年目の順位表を見る`), table);
