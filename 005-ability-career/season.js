@@ -8,6 +8,29 @@ const staminaOf = (player) => player.base.physical / 99;   // スタミナ：試
 // 打者としての総合力（出場機会と引退の判断に使う）
 const battingValue = (s) => 0.4 * s.meet + 0.3 * s.power + 0.15 * s.eye + 0.1 * s.run + 0.05 * s.field;
 
+// 役割。打撃でレギュラーになれなくても、一芸があれば専門家として残れる
+// score がその線（need）以上なら務まる。games は出場試合の目安、pa は1試合あたりの打席、until は起用される年齢の目安
+// 打撃の総合力がこの線以上ならレギュラー。一芸がある選手は specialist の線を超えないと、専門の役割に回る
+const REGULAR_LINE = { plain: 39, specialist: 46 };
+const ROLES = {
+  regular: { label: 'レギュラー', short: '主' },
+  pinch: { label: '代打', short: '打', need: 62, games: 80, pa: 1.1, until: 37, score: (s) => (battingValue(s) >= 36 ? Math.max(s.meet, s.eye) : 0) },
+  defense: { label: '守備固め', short: '守', need: 62, games: 100, pa: 1.2, until: 35, score: (s) => 0.7 * s.field + 0.3 * s.arm },
+  runner: { label: '代走', short: '走', need: 70, games: 85, pa: 0.4, until: 33, score: (s) => s.run },
+  bench: { label: '控え', short: '控' },
+};
+
+// その能力で務まる専門の役割（なければ undefined）。複数あれば、線を大きく超えるもの
+const specialtyOf = (skills) => ['pinch', 'defense', 'runner']
+  .filter((id) => ROLES[id].score(skills) >= ROLES[id].need)
+  .sort((a, b) => (ROLES[b].score(skills) - ROLES[b].need) - (ROLES[a].score(skills) - ROLES[a].need))[0];
+
+function roleOf(skills) {
+  const special = specialtyOf(skills);
+  if (battingValue(skills) >= REGULAR_LINE[special ? 'specialist' : 'plain']) return 'regular';
+  return special || 'bench';
+}
+
 // 安打以外の四球の割合、打率、本塁打と盗塁（550打席あたり）の、能力から決まる中心の値
 const expected = (skills) => ({
   walk: 0.035 + 0.0012 * skills.eye,
@@ -25,21 +48,26 @@ function playSeason(player, skills, age) {
   // 力がある選手ほど多く出る。体が弱いと欠場が増える
   const regular = 1 / (1 + Math.exp(-(battingValue(skills) - 39) / 5));
   const health = clamp(0.7 + 0.32 * stamina - Math.max(0, age - 33) * 0.015 + normalRandom(0, 0.09), { min: 0.25, max: 1 });
-  const games = Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health, { min: 0.03, max: 1 }));
-  const plateAppearances = Math.round(games * (1.6 + 2.6 * regular));
+  const role = roleOf(skills);
+  const special = ROLES[role].need ? ROLES[role] : null;
+  const games = special ? Math.round(clamp(special.games * health * Math.exp(normalRandom(0, 0.15)), { min: 10, max: SEASON_GAMES }))
+    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health, { min: 0.03, max: 1 }));
+  const plateAppearances = Math.round(games * (special ? special.pa : 1.6 + 2.6 * regular));
   const walks = Math.round(plateAppearances * clamp(center.walk + normalRandom(0, 0.008), { min: 0.02, max: 0.2 }));
   const atBats = plateAppearances - walks;
   // 打率は大きくブレる。打数が少ないほど、安定感が低いほどブレる
   const luck = Math.sqrt(0.1875 / Math.max(30, atBats)) * (1.2 - 0.6 * stability) + 0.008 * (1.3 - stability);
-  const trueAverage = clamp(center.average - 0.012 * tired + normalRandom(0, luck), { min: 0.1, max: 0.38 });
+  const clutch = role === 'pinch' ? 0.008 : 0; // 代打の切り札は勝負強い
+  const trueAverage = clamp(center.average + clutch - 0.012 * tired + normalRandom(0, luck), { min: 0.1, max: 0.38 });
   const hits = Math.round(atBats * trueAverage);
   const wave = (sd) => Math.exp(normalRandom(0, sd * (1.4 - 0.8 * stability)));
   const share = plateAppearances / 550;
   const homeRuns = Math.min(hits, 60, Math.round(center.homeRuns * share * (1 - 0.1 * tired) * wave(0.15)));
-  const steals = Math.round(center.steals * share * wave(0.2));
+  // 代走は打席がなくても走る
+  const steals = Math.round(center.steals * (role === 'runner' ? games / SEASON_GAMES : share) * wave(0.2));
   const rbi = Math.round((homeRuns * 1.6 + (hits - homeRuns) * 0.27) * wave(0.1));
   return {
-    age, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
+    age, role, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
     average: atBats ? hits / atBats : 0,
     onBase: plateAppearances ? (hits + walks) / plateAppearances : 0,
   };
