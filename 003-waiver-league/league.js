@@ -5,6 +5,7 @@ const LEAGUE = {
   rookies: 128,
   rounds: 2,                                        // 1年に1チームが補強できる人数
   gamesPerWin: 2,                                   // 1勝を何試合ぶんの合計点で決めるか。多いほど運が減り、実力差が出る
+  rememberNames: 3000,                              // 同じ名前を使わない人数（直近の新人20年分あまり）。全部覚えると名前が尽きる
 };
 const OWN = 0; // teams の中の自チームの番号
 
@@ -24,7 +25,20 @@ function assignActivePositions(players) {
   return players;
 }
 
-const allNames = (teams) => new Set(teams.flatMap((team) => team.players.map((p) => p.name)));
+// 最近登場した名前と、今いる選手の名前。放出した選手と同じ名前の別人が、後から出ないようにする
+function usedNames(career) {
+  const onTeams = career.teams.flatMap((team) => team.players.map((p) => p.name));
+  const inPool = career.draft ? career.draft.rookies.map((p) => p.name) : [];
+  return new Set([...(career.usedNames || []), ...onTeams, ...inPool]);
+}
+
+// 新人を作り、名前を記録する
+function newRookies(career, count) {
+  const used = usedNames(career);
+  const rookies = createRookies(career.year + 1, used, count);
+  career.usedNames = [...used].slice(-LEAGUE.rememberNames);
+  return rookies;
+}
 
 function createCareer() {
   const used = new Set();
@@ -43,7 +57,7 @@ function createCareer() {
   assignCharacters(teams);
   // 自チームの players の並びが打順。最初はおすすめの順にしておく
   teams[OWN].players = autoLineup(teams[OWN].players);
-  return { version: 2, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
+  return { version: 2, year: 1, phase: 'ready', usedNames: [...used], teams, history: [], standings: null, draft: null, lastMoves: [] };
 }
 
 // 1試合。first が先攻。9回で同点なら決着まで延長する。戻り値は [先攻の得点, 後攻の得点]
@@ -59,7 +73,7 @@ function playLeagueGame(first, second, random) {
 }
 
 // 1勝ぶんの勝負。LEAGUE.gamesPerWin 試合の合計点で決め、同点なら決着まで試合を足す。
-// 戻り値は1試合あたりの [first の得点, second の得点]
+// 戻り値は、戦った全試合の [first の合計点, second の合計点]
 function playMatch(first, second, random) {
   const total = [0, 0];
   let games = 0;
@@ -68,7 +82,7 @@ function playMatch(first, second, random) {
     total[0] += a; total[1] += b;
     games++;
   }
-  return total.map((runs) => runs / games);
+  return total;
 }
 
 // 全チームが2試合ずつ（先攻と後攻を1回ずつ）戦い、順位順の成績を返す
@@ -87,7 +101,6 @@ function playSeason(teams, random = Math.random) {
     }
   }
   // 勝ち星が同じなら、得失点差、総得点の順で決める
-  table.forEach((row) => { row.runsFor = Math.round(row.runsFor); row.runsAgainst = Math.round(row.runsAgainst); });
   const difference = (row) => row.runsFor - row.runsAgainst;
   table.sort((x, y) => y.wins - x.wins || difference(y) - difference(x) || y.runsFor - x.runsFor || x.tiebreak - y.tiebreak);
   return table.map(({ tiebreak, ...row }) => row);
@@ -108,7 +121,7 @@ function runSeason(career) {
   career.draft = {
     order: standings.map((row) => row.id).reverse(), // 下位から
     next: 0,
-    rookies: createRookies(career.year + 1, allNames(career.teams), LEAGUE.rookies),
+    rookies: newRookies(career, LEAGUE.rookies),
     moves: [],
   };
   career.phase = 'draft';
@@ -121,11 +134,12 @@ const bestRookie = (rookies, position, value) => maxBy(rookies.filter((p) => p.p
 const draftTeam = (draft) => draft.order[draft.next % draft.order.length];
 const draftRound = (draft) => Math.floor(draft.next / draft.order.length) + 1;
 
-function signRookie(career, teamId, rookie) {
+// fill は、引退した選手の穴埋め（指名の回数に数えない）
+function signRookie(career, teamId, rookie, fill = false) {
   const { draft } = career;
   draft.rookies.splice(draft.rookies.indexOf(rookie), 1);
   const outgoing = replacePlayer(career.teams[teamId], rookie);
-  draft.moves.push({ team: teamId, round: draftRound(draft), in: rookie, out: outgoing });
+  draft.moves.push({ team: teamId, round: draftRound(draft), in: rookie, out: outgoing, fill });
 }
 
 // 自チームの番が来るか、指名がすべて終わるまで進める。終わったら次の年度にする
@@ -149,7 +163,7 @@ function advanceDraft(career) {
 }
 
 // 画面に出すための、指名1件の要約
-const summarizeMove = (move) => ({ team: move.team, position: move.in.position, in: move.in.name, age: move.in.age, out: move.out.name });
+const summarizeMove = (move) => ({ team: move.team, position: move.in.position, in: move.in.name, age: move.in.age, out: move.out.name, fill: move.fill });
 
 // 指名で埋まらなかった引退選手の穴は、指名の回数を使わずに新人で埋める
 function fillRetired(career) {
@@ -159,11 +173,11 @@ function fillRetired(career) {
       const value = id === OWN ? teamValue : (p) => policyValue(team, p, career.year);
       let rookie = bestRookie(draft.rookies, player.position, value);
       if (!rookie) {
-        [rookie] = createRookies(career.year + 1, allNames(career.teams), 1);
+        [rookie] = newRookies(career, 1);
         rookie.position = player.position;
         draft.rookies.push(rookie);
       }
-      signRookie(career, id, rookie);
+      signRookie(career, id, rookie, true);
     }
   });
 }
