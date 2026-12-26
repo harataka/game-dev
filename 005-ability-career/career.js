@@ -27,6 +27,9 @@ function lineAt(age) {
 function retires(skills, season, age, year) {
   if (age >= LAST_AGE) return true;
   if (year < MIN_YEARS) return false;
+  // 打撃の線に届かなくても、一芸があれば、起用される年齢のうちは残る
+  const special = specialtyOf(skills);
+  if (special && age + normalRandom(0, 1.5) <= ROLES[special].until) return false;
   const form = season.atBats >= 100 ? (season.average - expected(skills).average) * 100 : 0;
   return battingValue(skills) + form + normalRandom(0, RETIRE_NOISE) < lineAt(age);
 }
@@ -50,7 +53,7 @@ function createRookie() {
   let player;
   do {
     player = createPlayer(entryAge);
-  } while (battingValue(player.entrySkills) < DRAFT_LINE - Math.max(0, 24 - entryAge) * 1.5);
+  } while (battingValue(player.entrySkills) < DRAFT_LINE - Math.max(0, 24 - entryAge) * 1.5 && !specialtyOf(player.entrySkills));
   player.route = route.label;
   player.years = liveCareer(player);
   return player;
@@ -79,6 +82,17 @@ function classRank(players, player, year, key) {
 const sumOf = (years, key) => years.reduce((sum, s) => sum + s[key], 0);
 const bestYear = (years) => years.reduce((best, s) => (seasonValue(s) > seasonValue(best) ? s : best));
 
+// 「レギュラー8年・代打3年」のような、役割ごとの年数
+const roleSummary = (years) => Object.entries(ROLES)
+  .map(([id, role]) => [role.label, years.filter((s) => s.role === id).length])
+  .filter(([, n]) => n)
+  .sort((a, b) => b[1] - a[1])
+  .map(([label, n]) => `${label}${n}年`)
+  .join('・');
+
+// 専門の役割を初めてつかんだ年の出来事
+const ROLE_EVENTS = { pinch: '代打の切り札に', defense: '守備固めに活路', runner: '代走のスペシャリストに' };
+
 // 歴代記録に残す内容（引退した主役のカード）
 function makeRecord(player) {
   const best = bestYear(player.years);
@@ -90,6 +104,7 @@ function makeRecord(player) {
     hits: sumOf(player.years, 'hits'), homeRuns: sumOf(player.years, 'homeRuns'),
     rbi: sumOf(player.years, 'rbi'), steals: sumOf(player.years, 'steals'),
     best: stats,
+    roles: roleSummary(player.years),
   };
 }
 
@@ -106,6 +121,7 @@ function milestones(player) {
   let hits = 0, homeRuns = 0, mostHomers = 0;
   return player.years.map((s, i) => {
     const list = [];
+    first(list, s.role, ROLE_EVENTS[s.role], ROLE_EVENTS[s.role]);
     first(list, 'hit', s.hits > 0, 'プロ初安打');
     first(list, 'homer', s.homeRuns > 0, 'プロ初本塁打');
     first(list, 'regular', s.games >= 100, 'レギュラー定着（100試合出場）');

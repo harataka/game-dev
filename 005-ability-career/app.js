@@ -89,10 +89,10 @@ function yearTable(player, years, ranked) {
     return r ? `${r.rank}/${r.of}` : '−';
   };
   return table(
-    ['年', '齢', '試', '打率', '本', '点', '盗', '出塁', ...(ranked ? ['率順', '本順'] : [])],
+    ['年', '齢', '役', '試', '打率', '本', '点', '盗', '出塁', ...(ranked ? ['率順', '本順'] : [])],
     years.map((s, i) => ({
       className: s === best ? 'best' : '',
-      cells: [i + 1, s.age, s.games, rate(s.average), s.homeRuns, s.rbi, s.steals, rate(s.onBase),
+      cells: [i + 1, s.age, ROLES[s.role]?.short || '−', s.games, rate(s.average), s.homeRuns, s.rbi, s.steals, rate(s.onBase),
         ...(ranked ? [rankText(i, 'average'), rankText(i, 'homeRuns')] : [])],
     })),
   );
@@ -180,6 +180,7 @@ function renderCareer() {
     element('p', 'note', `${entryText(player)}　${!now ? '開幕前' : retired ? `${game.shown}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
     ...abilityCard(player.base, now ? now.skills : player.entrySkills, years.length > 1 ? years[years.length - 2].skills : null),
   );
+  if (now?.role) head.append(element('p', 'note', `${now.age}歳の役割：${ROLES[now.role].label}`));
   const events = milestones(player).slice(0, game.shown);
   if (now && events[events.length - 1].length) {
     head.append(element('p', 'event', `今年の出来事：${events[events.length - 1].join('／')}`));
@@ -217,7 +218,7 @@ function renderCareer() {
   }
 
   if (now) {
-    box.append(element('h2', '', '年度別成績'), element('p', 'note', '率順・本順は、その年の現役の同期の中の順位。黄色は最高の年'), yearTable(player, years, true));
+    box.append(element('h2', '', '年度別成績'), element('p', 'note', '役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え。率順・本順は、その年の現役の同期の中の順位。黄色は最高の年'), yearTable(player, years, true));
 
     // いちばん新しい年の、同期の比較
     const rows = game.players
@@ -244,6 +245,7 @@ function renderRecords() {
       summary,
       element('p', 'note', `${record.route}・${record.entryAge}歳入団 → ${record.retireAge}歳引退（${record.seasons}年）　通算${record.steals}盗塁`),
       element('p', 'note', `最高の年（${best.age}歳）：打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点　${best.steals}盗塁　出塁率${rate(best.onBase)}`),
+      element('p', 'note', record.roles ? `役割：${record.roles}` : ''),
       element('p', 'note', '能力は最高の年のもの'),
       ...abilityCard(record.base, record.skills),
     );
