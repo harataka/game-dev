@@ -4,6 +4,7 @@ const OLD_STORAGE_KEY = '003-career';
 const byId = (id) => document.getElementById(id);
 let career;
 let positionFilter = '全';
+const FILL_NOTE = '（引退の穴埋め）';
 let chosen = null; // 指名の確認中の新人
 let swapping = null; // 打順の入れ替えで、1人目に選んだ番号
 
@@ -71,7 +72,11 @@ function load() {
       const players = [...saved.teams.flatMap((t) => t.players), ...(saved.draft ? saved.draft.rookies : [])];
       players.forEach((p) => { if (p.best === null) p.best = -Infinity; });
       // 補強の考え方を入れる前の保存データには、ここで配る
-      if (!saved.teams[1].policy) assignCharacters(saved.teams);
+      // 配ったらすぐ保存する（再読み込みのたびに方針が変わらないように）
+      if (!saved.teams[1].policy) {
+        assignCharacters(saved.teams);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      }
       return saved;
     }
   } catch (error) { /* 読めないときは新しく始める */ }
@@ -101,7 +106,7 @@ function renderAction() {
   }
   if (career.phase !== 'ready') return;
   if (career.lastMoves.length) {
-    box.append(element('p', 'note', `今年の補強：${career.lastMoves.map((m) => `${m.in.position} ${m.out.name} → ${m.in.name}`).join('、')}`));
+    box.append(element('p', 'note', `今年の補強：${career.lastMoves.map((m) => `${m.in.position} ${m.out.name} → ${m.in.name}${m.fill ? FILL_NOTE : ''}`).join('、')}`));
   }
 }
 
@@ -236,7 +241,7 @@ function teamsElement(title, moves) {
     const row = element('div', 'team');
     row.append(element('div', '', team.name), characterElement(team));
     for (const m of moves.filter((move) => move.team === id)) {
-      row.append(element('div', 'meta-line', `${m.position} ${m.in}（${m.age}歳）← ${m.out}`));
+      row.append(element('div', 'meta-line', `${m.position} ${m.in}（${m.age}歳）← ${m.out}${m.fill ? FILL_NOTE : ''}`));
     }
     details.append(row);
   }
