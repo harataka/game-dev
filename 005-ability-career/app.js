@@ -192,8 +192,8 @@ function renderCareer() {
     box.append(
       element('p', 'summary', totalsText(player.years)),
       element('p', 'note center', `最高の年：${best.age}歳　打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点`),
-      element('p', 'note center', game.recordRank === 0 ? `歴代${RECORD_MAX}位以内に届かず、記録には残りませんでした`
-        : `歴代記録に残りました${game.recordRank ? `（${game.recordRank}位）` : ''}`),
+      game.recordRank === undefined ? '' : element('p', 'note center', game.recordRank === 0
+        ? `歴代${RECORD_MAX}位以内に届かず、記録には残りませんでした` : `歴代記録に残りました（${game.recordRank}位）`),
     );
   } else {
     const buttons = element('div', 'buttons');
@@ -236,6 +236,7 @@ function renderCareer() {
 
 function renderRecords() {
   const records = keepBest(read(RECORD_KEY, []), RECORD_MAX);
+  byId('clear-records').hidden = !records.length;
   byId('records').replaceChildren(...(records.length ? records.map((record, i) => {
     const box = element('details', 'player');
     const summary = element('summary');
@@ -270,6 +271,13 @@ function newGame() {
   game = { players: createGroup(), hero: null, shown: 0, saved: false };
   finishTurn();
 }
+
+byId('clear-records').addEventListener('click', () => {
+  if (!confirm('歴代記録をすべて消しますか？元には戻せません。')) return;
+  write(RECORD_KEY, []);
+  delete game.recordRank; // 見届けた選手の「記録に残りました」も消す
+  finishTurn();
+});
 
 byId('restart').addEventListener('click', () => {
   const unfinished = game.hero !== null && !game.saved;
