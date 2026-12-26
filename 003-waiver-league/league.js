@@ -39,6 +39,7 @@ function createCareer() {
     const spare = playerAt(teams[OWN], position);
     replacePlayer(teams[OWN], replacePlayer(weakest, spare));
   }
+  assignCharacters(teams);
   // 自チームの players の並びが打順。最初はおすすめの順にしておく
   teams[OWN].players = autoLineup(teams[OWN].players);
   return { version: 2, year: 1, phase: 'ready', teams, history: [], standings: null, draft: null, lastMoves: [] };
@@ -100,19 +101,7 @@ function runSeason(career) {
 }
 
 // その守備位置で一番値打ちのある新人（いなければ undefined）
-function bestRookie(rookies, position) {
-  return rookies.filter((p) => p.position === position)
-    .reduce((best, p) => (!best || teamValue(p) > teamValue(best) ? p : best), undefined);
-}
-
-// 他チームの指名：値打ちの低い守備位置から順に見て、上回る新人がいれば取る
-function chooseForCpu(team, rookies) {
-  for (const current of [...team.players].sort((a, b) => teamValue(a) - teamValue(b))) {
-    const rookie = bestRookie(rookies, current.position);
-    if (rookie && teamValue(rookie) > teamValue(current)) return rookie;
-  }
-  return null;
-}
+const bestRookie = (rookies, position, value) => maxBy(rookies.filter((p) => p.position === position), value);
 
 const draftTeam = (draft) => draft.order[draft.next % draft.order.length];
 const draftRound = (draft) => Math.floor(draft.next / draft.order.length) + 1;
@@ -130,24 +119,30 @@ function advanceDraft(career) {
   const total = draft.order.length * LEAGUE.rounds;
   while (draft.next < total && draftTeam(draft) !== OWN) {
     const id = draftTeam(draft);
-    const rookie = chooseForCpu(career.teams[id], draft.rookies);
+    const taken = draft.moves.filter((move) => move.team === id).map((move) => move.in.position);
+    const rookie = chooseForCpu(career.teams[id], draft.rookies, career.year, taken);
     if (rookie) signRookie(career, id, rookie);
     draft.next++;
   }
   if (draft.next < total) return;
   fillRetired(career);
   career.lastMoves = draft.moves.filter((move) => move.team === OWN);
+  career.lastDraft = draft.moves.map(summarizeMove);
   career.draft = null;
   career.year++;
   career.phase = 'ready';
 }
+
+// 画面に出すための、指名1件の要約
+const summarizeMove = (move) => ({ team: move.team, position: move.in.position, in: move.in.name, age: move.in.age, out: move.out.name });
 
 // 指名で埋まらなかった引退選手の穴は、指名の回数を使わずに新人で埋める
 function fillRetired(career) {
   const { draft } = career;
   career.teams.forEach((team, id) => {
     for (const player of team.players.filter((p) => p.retiring)) {
-      let rookie = bestRookie(draft.rookies, player.position);
+      const value = id === OWN ? teamValue : (p) => policyValue(team, p, career.year);
+      let rookie = bestRookie(draft.rookies, player.position, value);
       if (!rookie) {
         [rookie] = createRookies(career.year + 1, allNames(career.teams), 1);
         rookie.position = player.position;

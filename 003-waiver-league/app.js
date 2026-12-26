@@ -70,6 +70,8 @@ function load() {
       // JSON には -Infinity が残らないので、実績なしに戻す
       const players = [...saved.teams.flatMap((t) => t.players), ...(saved.draft ? saved.draft.rookies : [])];
       players.forEach((p) => { if (p.best === null) p.best = -Infinity; });
+      // 補強の考え方を入れる前の保存データには、ここで配る
+      if (!saved.teams[1].policy) assignCharacters(saved.teams);
       return saved;
     }
   } catch (error) { /* 読めないときは新しく始める */ }
@@ -214,7 +216,31 @@ function renderDraft() {
   const rookies = draft.rookies
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
     .sort((a, b) => gain(b) - gain(a));
-  box.append(filters, ...rookies.map(rookieElement));
+  box.append(teamsElement('他チームの方針と今年の指名', draft.moves.map(summarizeMove)), filters, ...rookies.map(rookieElement));
+}
+
+// チームの色：方針と評価軸の好み
+function characterElement(team) {
+  const box = element('span', 'character');
+  box.append(element('span', 'tag', POLICIES[team.policy]), element('span', `tag ${team.taste}`, TASTES[team.taste].label));
+  return box;
+}
+
+// 他チームの一覧。順位の下のチーム（指名が早い順）から並べる
+function teamsElement(title, moves) {
+  const details = element('details', 'teams');
+  details.append(element('summary', '', title));
+  const ids = career.standings ? career.standings.map((r) => r.id).reverse() : career.teams.map((_, id) => id);
+  for (const id of ids.filter((i) => i !== OWN)) {
+    const team = career.teams[id];
+    const row = element('div', 'team');
+    row.append(element('div', '', team.name), characterElement(team));
+    for (const m of moves.filter((move) => move.team === id)) {
+      row.append(element('div', 'meta-line', `${m.position} ${m.in}（${m.age}歳）← ${m.out}`));
+    }
+    details.append(row);
+  }
+  return details;
 }
 
 function renderGrowth() {
@@ -250,11 +276,14 @@ function renderStandings() {
   table.append(row(['順位', 'チーム', '勝', '敗', '得失点'], '', 'th'));
   career.standings.forEach((r, i) => {
     const team = career.teams[r.id];
-    table.append(row([i + 1, team.name, r.wins, r.losses, signed(r.runsFor - r.runsAgainst)], r.id === OWN ? 'own' : ''));
+    const line = row([i + 1, team.name, r.wins, r.losses, signed(r.runsFor - r.runsAgainst)], r.id === OWN ? 'own' : '');
+    if (r.id !== OWN) line.children[1].append(characterElement(team));
+    table.append(line);
   });
   const details = element('details', '');
   details.append(element('summary', '', `${career.history.length}年目の順位表を見る`), table);
   box.append(details);
+  if (career.phase === 'ready') box.append(teamsElement('他チームの方針と直前の指名', career.lastDraft || []));
 }
 
 function render() {
