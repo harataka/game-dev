@@ -328,8 +328,7 @@ function renderRecords() {
       element('p', 'note', `最高の年（${best.age}歳）：打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点　${best.steals}盗塁　出塁率${rate(best.onBase)}`),
       element('p', 'note', record.roles ? `役割：${record.roles}` : ''),
       element('p', 'note', record.positions ? `守備：${record.positions}` : ''),
-      element('p', 'note', '能力は最高の年のもの'),
-      ...abilityCard(record.base, record.skills),
+      grades('素質', BASE_KEYS, BASE_LABELS, record.base, null, baseRankOf),
     );
     return box;
   }) : [element('p', 'note', 'まだ記録はありません。主役が引退すると残ります')]));
