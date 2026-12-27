@@ -48,7 +48,8 @@ function roleOf(skills, value) {
 // 安打以外の四球の割合、打率、本塁打と盗塁（550打席あたり）の、能力から決まる中心の値
 const expected = (skills) => ({
   walk: 0.035 + 0.0012 * skills.eye,
-  average: 0.135 + 0.0016 * skills.meet + 0.00025 * skills.eye,
+  // 打率は、足が速いほど内野安打のぶん少し上がる（走力50が基準）
+  average: 0.135 + 0.0016 * skills.meet + 0.00025 * skills.eye + 0.0002 * (skills.run - 50),
   homeRuns: 42 * (skills.power / 99) ** 2.4,
   steals: 48 * (skills.run / 99) ** 3,
 });
