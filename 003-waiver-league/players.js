@@ -35,7 +35,6 @@ function buildPlayer(routeKey, candidate, years, year, usedNames) {
     eye: talent.eye, clutch: talent.clutch,
     life: { talent, growth, peakScore, scout },
     best: -Infinity,
-    comment: scoutComment(candidate, growth.entryAge),
   };
   // それまでの年の実績を数えてから、今年の成績を作る
   for (let a = growth.entryAge; a < age; a++) player.best = Math.max(player.best, strengthAt(talent, growth, a));
