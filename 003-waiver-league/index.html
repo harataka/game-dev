@@ -60,22 +60,29 @@
     th, td { border-bottom: 1px solid #333; padding: 0.2rem; text-align: right; }
     th:nth-child(2), td:nth-child(2) { text-align: left; }
     tr.own { color: #ffd700; font-weight: bold; }
+    .new { margin-left: 0.5rem; padding: 0 0.35rem; border-radius: 0.3rem; background: #7ee787; color: #111; font-size: 0.7rem; font-weight: bold; }
+    tr.gap td { color: #777; padding: 0; }
+    table.strength th, table.strength td { text-align: left; }
+    td.weak { color: #ff7b72; } td.strong { color: #7ee787; }
+    .past-year { margin: 0.4rem 0 0.4rem 0.8rem; }
     #restart { display: block; margin: 2rem auto 0; border-color: #666; color: #aaa; }
     a { color: #aaa; display: block; text-align: center; margin-top: 1rem; font-size: 0.85rem; }
   </style>
 </head>
 <body>
   <main>
-    <p id="version">PR #40</p>
+    <p id="version">PR #42</p>
     <p id="number">No.003</p>
     <h1>ウェーバーリーグ</h1>
     <p id="year"></p>
     <p class="note">32チームのリーグで、毎年新人を補強して優勝を目指します。最初のあなたのチームは最弱です。選手は年を取り、成長して衰えます。新人の伸びしろは見えません。スカウトのひと言が手がかりですが、外れることもあります。指名は各チーム2人までで、引退した選手の穴埋めは別に行います。</p>
     <p id="notice" class="note"></p>
     <div id="action"></div>
+    <div id="strength"></div>
     <div id="draft"></div>
     <h2 id="roster-title"></h2>
     <p id="roster-note" class="note"></p>
+    <p id="roster-legend" class="note"></p>
     <div id="roster"></div>
     <div id="start"></div>
     <h2>チームの歩み</h2>
@@ -86,15 +93,17 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 生成・試合計算・打順は 002、成長と衰退は 004 の部品をそのまま使う。変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=40"></script>
-  <script src="../002-player-generator/generator.js?v=40"></script>
-  <script src="../002-player-generator/simulation.js?v=40"></script>
-  <script src="../002-player-generator/lineup.js?v=40"></script>
-  <script src="../004-player-lifecycle/lifecycle.js?v=40"></script>
-  <script src="data.js?v=40"></script>
-  <script src="players.js?v=40"></script>
-  <script src="cpu.js?v=40"></script>
-  <script src="league.js?v=40"></script>
-  <script src="app.js?v=40"></script>
+  <script src="../002-player-generator/names-data.js?v=42"></script>
+  <script src="../002-player-generator/generator.js?v=42"></script>
+  <script src="../002-player-generator/simulation.js?v=42"></script>
+  <script src="../002-player-generator/lineup.js?v=42"></script>
+  <script src="../004-player-lifecycle/lifecycle.js?v=42"></script>
+  <script src="data.js?v=42"></script>
+  <script src="players.js?v=42"></script>
+  <script src="cpu.js?v=42"></script>
+  <script src="league.js?v=42"></script>
+  <script src="comments.js?v=42"></script>
+  <script src="report.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>
