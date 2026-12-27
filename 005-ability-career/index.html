@@ -43,6 +43,15 @@
     tr.best td { color: #ffd700; }
     td.injured { color: #ff7b72; text-align: center; }
     .tier-1 { color: #ffd700; } .tier-2 { color: #ff9933; } .tier-3 { color: #6ecbff; }
+    h3 { font-size: 0.85rem; margin: 0.8rem 0 0.2rem; color: #ffd700; }
+    .overview table { table-layout: fixed; }
+    .overview th, .overview td { text-align: center; padding: 0.28rem 0; }
+    .overview th { color: #bbb; font-weight: normal; font-size: min(0.66rem, 2.4vw); }
+    .overview th:first-child, .overview td:first-child { width: 6.4rem; text-align: left; }
+    .overview td b { font-size: 1rem; }
+    .overview tr + tr { cursor: pointer; }
+    .overview .jump { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; text-align: left; font-size: 0.82rem; }
+    .overview small { display: block; font-size: min(0.62rem, 2.6vw); letter-spacing: -0.02em; color: #999; }
     .wide-only { display: none; }
     abbr { text-decoration: none; }
     /* PC などの広い画面：横幅を広げて、年ごとの能力も並べる */
@@ -59,7 +68,7 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #48</p>
+    <p id="version">PR #49</p>
     <p id="number">No.005</p>
     <h1>能力値と野球人生</h1>
     <p id="notice" class="note"></p>
@@ -71,14 +80,14 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 乱数と名前は 002 の部品を使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=48"></script>
-  <script src="../002-player-generator/generator.js?v=48"></script>
-  <script src="abilities.js?v=48"></script>
-  <script src="positions.js?v=48"></script>
-  <script src="season.js?v=48"></script>
-  <script src="injury.js?v=48"></script>
-  <script src="career.js?v=48"></script>
-  <script src="story.js?v=48"></script>
-  <script src="app.js?v=48"></script>
+  <script src="../002-player-generator/names-data.js?v=49"></script>
+  <script src="../002-player-generator/generator.js?v=49"></script>
+  <script src="abilities.js?v=49"></script>
+  <script src="positions.js?v=49"></script>
+  <script src="season.js?v=49"></script>
+  <script src="injury.js?v=49"></script>
+  <script src="career.js?v=49"></script>
+  <script src="story.js?v=49"></script>
+  <script src="app.js?v=49"></script>
 </body>
 </html>

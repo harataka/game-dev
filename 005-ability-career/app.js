@@ -162,11 +162,37 @@ function classmate(player) {
   return box;
 }
 
+// 主役選びの一覧表（行が選手、列が項目）。行をタップすると、その選手の詳しいカードへ動く
+function overview(title, keys, labels, valuesOf, toRank) {
+  const list = table(['選手', ...keys.map((key) => labels[key])], game.players.map((player, i) => {
+    const name = button(player.name, 'jump', () => {});
+    name.append(element('small', '', `${player.route}${player.entryAge}歳・${player.group.replace('手', '')}・${player.bats}打`));
+    return {
+      cells: [name, ...keys.map((key) => {
+        const rank = toRank(valuesOf(player)[key]);
+        return element('b', `rank-${rank}`, rank);
+      })],
+    };
+  }));
+  list.className = 'overview';
+  list.querySelectorAll('tr').forEach((row, i) => {
+    // 0行目は見出し。名前のボタンを押したときも、ここで受ける
+    if (i) row.addEventListener('click', () => byId(`card-${i - 1}`).scrollIntoView({ block: 'start' }));
+  });
+  return [element('h3', '', title), list];
+}
+
 function renderPick() {
   const box = byId('main');
-  box.append(element('h2', '', '同期の7人から、主役を1人選んでください'));
+  box.append(
+    element('h2', '', '同期の7人から、主役を1人選んでください'),
+    ...overview('能力一覧（今の力）', SKILL_KEYS, SKILL_LABELS, (p) => p.entrySkills, rankOf),
+    ...overview('素質一覧（生まれつき）', BASE_KEYS, BASE_LABELS, (p) => p.base, baseRankOf),
+    element('p', 'note', '名前をタップすると、下の詳しいカードへ移動して選べます'),
+  );
   game.players.forEach((player, i) => {
     const card = classmate(player);
+    card.id = `card-${i}`;
     card.append(button('この選手を主役にする', 'primary', () => {
       game.hero = i;
       finishTurn();
