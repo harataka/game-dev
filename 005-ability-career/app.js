@@ -1,6 +1,7 @@
 // 画面の描画と操作、保存（abilities.js、positions.js、season.js、career.js を先に読み込む）
 const CURRENT_KEY = '005-current';
 const RECORD_KEY = '005-records';
+const STORY_KEY = '005-story-last'; // 直前の一文の型
 const RECORD_MAX = 10;
 const byId = (id) => document.getElementById(id);
 let game; // { players, hero, shown, saved }  hero は主役の番号（未定なら null）、shown は見終わった年数
@@ -162,7 +163,10 @@ const showLatest = () => byId('latest').scrollIntoView({ block: 'end' });
 // 主役の引退を見届けたら、歴代記録に残す（1回だけ）
 function saveRecord() {
   if (game.saved || game.hero === null || !isRetired(hero())) return;
-  const record = makeRecord(hero());
+  const story = writeStory(hero(), read(STORY_KEY, {}));
+  write(STORY_KEY, { front: story.front, closing: story.closing, line: story.line });
+  game.story = story.text;
+  const record = { ...makeRecord(hero()), story: story.text };
   const kept = keepBest([record, ...read(RECORD_KEY, [])], RECORD_MAX);
   write(RECORD_KEY, kept);
   game.saved = true;
@@ -222,6 +226,7 @@ function renderCareer() {
   if (retired) {
     const best = bestYear(player.years);
     latest.append(
+      game.story ? element('p', 'story', game.story) : '',
       element('p', 'note center', best.games ? `最高の年：${best.age}歳　打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点` : '1軍の試合には出られませんでした'),
       game.recordRank === undefined ? '' : element('p', 'note center', game.recordRank === 0
         ? `歴代${RECORD_MAX}位以内に届かず、記録には残りませんでした` : `歴代記録に残りました（${game.recordRank}位）`),
@@ -271,6 +276,7 @@ function renderRecords() {
     const box = element('details', 'player');
     const summary = element('summary');
     summary.append(element('span', '', `${i + 1}. ${record.name}`), element('span', 'meta', `${record.hits}安打 ${record.homeRuns}本 ${record.rbi}打点`));
+    if (record.story) summary.append(element('span', 'story', record.story));
     const { best } = record;
     box.append(
       summary,
