@@ -157,6 +157,7 @@ function advanceDraft(career) {
   if (draft.next < total) return;
   fillRetired(career);
   career.lastMoves = draft.moves.filter((move) => move.team === OWN);
+  career.lastPasses = draft.passes || []; // 見送った巡
   career.lastDraft = draft.moves.map(summarizeMove);
   career.draft = null;
   career.year++;
@@ -186,6 +187,7 @@ function fillRetired(career) {
 // 自チームの指名。rookie が null なら見送る
 function pickForOwn(career, rookie) {
   if (rookie) signRookie(career, OWN, rookie);
+  else career.draft.passes = [...(career.draft.passes || []), draftRound(career.draft)];
   career.draft.next++;
   advanceDraft(career);
 }
