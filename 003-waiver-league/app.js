@@ -4,6 +4,14 @@ const OLD_STORAGE_KEY = '003-career';
 const byId = (id) => document.getElementById(id);
 let career;
 let positionFilter = '全';
+// 新人一覧の並び順。総合差は、今の自チームの選手との差
+const SORTS = {
+  総合差: (a, b) => gain(b) - gain(a),
+  打率: (a, b) => b.average - a.average,
+  本塁打: (a, b) => b.homeRuns - a.homeRuns || b.average - a.average,
+  若い順: (a, b) => a.age - b.age || gain(b) - gain(a),
+};
+let sortKey = '総合差';
 const FILL_NOTE = '（引退の穴埋め）';
 let chosen = null; // 指名の確認中の新人
 let swapping = null; // 打順の入れ替えで、1人目に選んだ番号
@@ -34,6 +42,11 @@ function playerElement(player, heading) {
     element('span', 'meta', `${player.position}・${player.age}歳・${ROUTES[player.route].label}`),
   );
   if (player.retiring) title.append(element('span', 'retire', '引退'));
+  box.append(title, statsElement(player));
+  return box;
+}
+
+function statsElement(player) {
   const stats = element('div', 'stats');
   // 引退しない選手は、去年からの増減を添える
   const change = (key) => {
@@ -52,8 +65,7 @@ function playerElement(player, heading) {
     stat('本塁打 ', 'homeRuns', player.homeRuns),
     stat('盗塁 ', 'steals', player.steals),
   );
-  box.append(title, stats);
-  return box;
+  return stats;
 }
 
 function save() {
@@ -105,9 +117,11 @@ function renderAction() {
         : `${last.year}年目の結果：${last.rank}位　${last.wins}勝${last.losses}敗　優勝は${last.champion}`));
   }
   if (career.phase !== 'ready') return;
-  if (career.lastMoves.length) {
-    box.append(element('p', 'note', `今年の補強：${career.lastMoves.map((m) => `${m.in.position} ${m.out.name} → ${m.in.name}${m.fill ? FILL_NOTE : ''}`).join('、')}`));
-  }
+  const moves = [
+    ...career.lastMoves.map((m) => ({ round: m.fill ? LEAGUE.rounds + 1 : m.round, text: `${m.in.position} ${m.out.name} → ${m.in.name}${m.fill ? FILL_NOTE : ''}` })),
+    ...(career.lastPasses || []).map((round) => ({ round, text: `${round}巡目は見送り` })),
+  ].sort((a, b) => a.round - b.round);
+  if (moves.length) box.append(element('p', 'note', `今年の補強：${moves.map((m) => m.text).join('、')}`));
 }
 
 function swapPlayers(i, j) {
@@ -173,20 +187,18 @@ function rookieElement(rookie) {
   const box = playerElement(rookie, rookie.name);
   box.classList.add('rookie');
   box.append(element('div', 'comment', rookie.comment));
-  box.append(element('div', difference > 0 ? 'gain up' : 'gain', `総合差 ${signed(difference, 1)}（今の${rookie.position}：${current.name}）`));
+  // 交換される今の選手の成績を、並べて見せる
+  const incumbent = element('div', 'incumbent');
+  const who = element('div', 'meta-line', `今の${rookie.position}：${current.name}（${current.age}歳）`);
+  if (current.retiring) who.append(element('span', 'retire', '引退'));
+  incumbent.append(who, statsElement(current));
+  box.append(element('div', difference > 0 ? 'gain up' : 'gain', `総合差 ${signed(difference, 1)}`), incumbent);
   if (rookie === chosen) {
     box.classList.add('selected');
-    const confirmBox = element('div', 'confirm');
-    confirmBox.append(
-      element('p', 'note', 'この選手と入れ替わりで、次の選手がチームを離れます'),
-      playerElement(current, current.name),
-      button('指名する', 'primary', (event) => {
-        event.stopPropagation();
-        pickForOwn(career, rookie);
-        finishTurn();
-      }),
-    );
-    box.append(confirmBox);
+    box.append(button('指名する', 'primary', (event) => {
+      event.stopPropagation();
+      if (confirm(`${rookie.name}を指名しますか？\n${current.name}はチームを離れます`)) makePick(rookie);
+    }));
   }
   box.addEventListener('click', () => {
     chosen = chosen === rookie ? null : rookie;
@@ -195,10 +207,26 @@ function rookieElement(rookie) {
   return box;
 }
 
+// 指名するか見送る。次の巡は、ポジションの絞り込みを戻す
+function makePick(rookie) {
+  pickForOwn(career, rookie);
+  positionFilter = '全';
+  finishTurn();
+}
+
+// 一覧の先頭が画面の上に隠れたら、戻るボタンを出す
+function toggleBackToTop() {
+  const list = byId('draft-list');
+  byId('back-to-top').hidden = !list || list.getBoundingClientRect().top >= 0 || list.getBoundingClientRect().bottom < 0;
+}
+
 function renderDraft() {
   const box = byId('draft');
   box.replaceChildren();
-  if (career.phase !== 'draft') return;
+  if (career.phase !== 'draft') {
+    toggleBackToTop();
+    return;
+  }
   const { draft } = career;
   const round = draftRound(draft);
   const before = draft.moves.filter((m) => m.team !== OWN).length;
@@ -206,8 +234,7 @@ function renderDraft() {
     element('h2', '', `補強：${round}巡目（全${LEAGUE.rounds}巡）あなたの番です`),
     element('p', 'note', `順位が下のチームから順に指名します。ここまでに他チームが${before}人を指名しました。新人をタップして選んでください`),
     button('今回は見送る', 'sub', () => {
-      pickForOwn(career, null);
-      finishTurn();
+      if (confirm(`${round}巡目の指名を見送りますか？`)) makePick(null);
     }),
   );
   const filters = element('div', 'filters');
@@ -220,8 +247,23 @@ function renderDraft() {
   }
   const rookies = draft.rookies
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
-    .sort((a, b) => gain(b) - gain(a));
-  box.append(teamsElement('他チームの方針と今年の指名', draft.moves.map(summarizeMove)), filters, ...rookies.map(rookieElement));
+    .sort(SORTS[sortKey]);
+  const sorts = element('div', 'filters');
+  sorts.append(element('span', 'note', '並び'));
+  for (const key of Object.keys(SORTS)) {
+    sorts.append(button(key, key === sortKey ? 'on' : '', () => {
+      sortKey = key;
+      renderDraft();
+    }));
+  }
+  const list = element('div', '');
+  list.id = 'draft-list';
+  list.append(
+    element('p', 'note', `新人 ${rookies.length}人${positionFilter === '全' ? '' : `（全${draft.rookies.length}人中）`}`),
+    ...rookies.map(rookieElement),
+  );
+  box.append(teamsElement('他チームの方針と今年の指名', draft.moves.map(summarizeMove)), filters, sorts, list);
+  toggleBackToTop();
 }
 
 // チームの色：方針と評価軸の好み
@@ -299,6 +341,9 @@ function render() {
   renderRoster();
   renderStandings();
 }
+
+addEventListener('scroll', toggleBackToTop, { passive: true });
+byId('back-to-top').addEventListener('click', () => byId('draft').scrollIntoView());
 
 byId('restart').addEventListener('click', () => {
   if (!confirm('今のキャリアを消して、最初からやり直しますか？')) return;

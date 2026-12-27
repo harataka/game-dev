@@ -45,7 +45,11 @@
     small.up { color: #7ee787; } small.down { color: #ff7b72; }
     .gain { font-size: 0.75rem; color: #999; }
     .gain.up { color: #7ee787; }
-    .confirm { margin-top: 0.5rem; }
+    .incumbent { margin-top: 0.35rem; padding-top: 0.25rem; border-top: 1px dashed #444; }
+    .incumbent .stats { font-size: 0.8rem; color: #bbb; }
+    .filters .note { align-self: center; margin: 0 0.2rem 0 0; }
+    #back-to-top { position: fixed; right: 0.8rem; bottom: 0.8rem; background: #111; }
+    #back-to-top[hidden] { display: none; }
     .year { margin-bottom: 0.5rem; }
     .year-text { display: flex; justify-content: space-between; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
     .delta { color: #7ee787; }
@@ -62,7 +66,7 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #31</p>
+    <p id="version">PR #40</p>
     <p id="number">No.003</p>
     <h1>ウェーバーリーグ</h1>
     <p id="year"></p>
@@ -78,18 +82,19 @@
     <div id="growth"></div>
     <div id="standings"></div>
     <button id="restart" type="button">最初からやり直す</button>
+    <button id="back-to-top" type="button" hidden>▲ 一覧の先頭へ</button>
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 生成・試合計算・打順は 002、成長と衰退は 004 の部品をそのまま使う。変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=31"></script>
-  <script src="../002-player-generator/generator.js?v=31"></script>
-  <script src="../002-player-generator/simulation.js?v=31"></script>
-  <script src="../002-player-generator/lineup.js?v=31"></script>
-  <script src="../004-player-lifecycle/lifecycle.js?v=31"></script>
-  <script src="data.js?v=31"></script>
-  <script src="players.js?v=31"></script>
-  <script src="cpu.js?v=31"></script>
-  <script src="league.js?v=31"></script>
-  <script src="app.js?v=31"></script>
+  <script src="../002-player-generator/names-data.js?v=40"></script>
+  <script src="../002-player-generator/generator.js?v=40"></script>
+  <script src="../002-player-generator/simulation.js?v=40"></script>
+  <script src="../002-player-generator/lineup.js?v=40"></script>
+  <script src="../004-player-lifecycle/lifecycle.js?v=40"></script>
+  <script src="data.js?v=40"></script>
+  <script src="players.js?v=40"></script>
+  <script src="cpu.js?v=40"></script>
+  <script src="league.js?v=40"></script>
+  <script src="app.js?v=40"></script>
 </body>
 </html>
