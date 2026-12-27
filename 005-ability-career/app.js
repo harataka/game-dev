@@ -119,7 +119,9 @@ function tinted(key, value, text) {
 const SKILL_SHORT = { meet: 'ミ', power: 'パ', eye: '眼', run: '走', field: '守', arm: '肩' };
 const edge = (i) => (i ? 'wide-only' : 'wide-only first');
 const skillHeads = SKILL_KEYS.map((key, i) => ({ node: element('abbr', '', SKILL_SHORT[key]), className: edge(i) }));
-const skillCells = (skills) => SKILL_KEYS.map((key, i) => {
+// ケガで全休の年は、能力を出さず「−」にする
+const skillCells = (skills, hidden) => SKILL_KEYS.map((key, i) => {
+  if (hidden) return { node: element('span', '', '−'), className: edge(i) };
   const rank = rankOf(skills[key]);
   return { node: element('b', `rank-${rank}`, rank), className: edge(i) };
 });
@@ -136,7 +138,7 @@ function yearTable(years) {
         : [`${s === best ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
           ...(s.games ? [s.games, tinted('average', s.average, rate(s.average)), tinted('homeRuns', s.homeRuns, s.homeRuns), tinted('rbi', s.rbi, s.rbi),
             tinted('steals', s.steals, s.steals), tinted('onBase', s.onBase, rate(s.onBase))] : [0, '−', '−', '−', '−', '−'])]),
-      ...skillCells(s.skills)],
+      ...skillCells(s.skills, s.role === 'injured')],
     })),
   );
 }
