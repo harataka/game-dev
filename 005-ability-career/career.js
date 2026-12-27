@@ -48,11 +48,18 @@ function liveCareer(player) {
   const years = [];
   let position;
   for (let age = player.entryAge; ; age++) {
-    position = positionOf(player.group, skills, age, position);
-    const season = playSeason(player, skills, age, position);
+    // シーズン前の抽選。全休明けの年は、パワーアップするかもしれない
+    const injured = rollsInjury(player);
+    const comeback = !injured && years[years.length - 1]?.role === 'injured' && rollsComeback(player);
+    if (comeback) skills = powerUp(skills);
+    // 全休の年は、守る場所を変えない
+    if (!injured || !position) position = positionOf(player.group, skills, age, position);
+    const season = injured ? { ...blankSeason(age, position, 'injured'), part: injuredPart() }
+      : playSeason(player, skills, age, position);
+    if (comeback) season.comeback = true;
     years.push({ ...season, skills });
     if (retires(skills, season, age, years.length)) break;
-    skills = nextSkills(player, skills, age);
+    skills = nextSkills(player, skills, age, injured);
   }
   return years;
 }
@@ -84,8 +91,10 @@ function createGroup() {
 }
 
 const sumOf = (years, key) => years.reduce((sum, s) => sum + s[key], 0);
-// 1軍に出た年の中から選ぶ。一度も出ていなければ、力がいちばんあった年
-const bestYear = (years) => {
+// 1軍に出た年の中から選ぶ。一度も出ていなければ、力がいちばんあった年。ケガで全休の年は選ばない
+const bestYear = (all) => {
+  const healthy = all.filter((s) => s.role !== 'injured');
+  const years = healthy.length ? healthy : all;
   const played = years.filter((s) => s.games > 0);
   const value = played.length ? seasonValue : (s) => battingValue(s.skills);
   return (played.length ? played : years).reduce((best, s) => (value(s) > value(best) ? s : best));
@@ -138,6 +147,8 @@ function milestones(player) {
   let hits = 0, homeRuns = 0, mostHomers = 0, place;
   return player.years.map((s, i) => {
     const list = [];
+    if (s.role === 'injured') list.push(`${s.part}の故障で、1年を棒に振る`);
+    if (s.comeback) list.push('ケガを乗り越え、一皮むけた');
     first(list, s.role, ROLE_EVENTS[s.role], ROLE_EVENTS[s.role]);
     first(list, 'debut', s.games > 0, '1軍デビュー');
     // 1軍で守る場所が変わった年
