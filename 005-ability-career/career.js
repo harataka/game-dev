@@ -14,9 +14,9 @@ const ROUTES = [
 const BAT_HANDS = [['右', 60], ['左', 36], ['両', 4]];
 const RETIRE_LINE = [[20, 22], [24, 42], [28, 50], [32, 54], [36, 55], [40, 59], [43, 66]];
 const RETIRE_NOISE = 2;
-// 好成績（規定打席に届き、打率か本塁打がこの値以上）の年は、引退しない。
-// ただし veteranAge 以上は、veteranQuit の確率で、余力を残して引退することがある
-const GOOD_YEAR = { average: 0.27, homeRuns: 15, veteranAge: 38, veteranQuit: 0.15 };
+// 好成績の年は、引退しない。規定打席に届いて打率か本塁打がこの値以上か、
+// 規定打席に届かなくても、打数が partAtBats 以上で打率が partAverage 以上なら好成績。ただし veteranAge 以上は、veteranQuit の確率で、余力を残して引退することがある
+const GOOD_YEAR = { average: 0.27, homeRuns: 15, veteranAge: 38, veteranQuit: 0.15, partAtBats: 150, partAverage: 0.29 };
 const DRAFT_LINE = 27; // 指名される最低限の力（若いほど、将来を見込んで下がる）
 
 function lineAt(age) {
@@ -28,7 +28,8 @@ function lineAt(age) {
   return v + (w - v) * ((age - a) / (b - a));
 }
 
-const isGoodYear = (s) => s.plateAppearances >= QUALIFIED_PA && (s.average >= GOOD_YEAR.average || s.homeRuns >= GOOD_YEAR.homeRuns);
+const isGoodYear = (s) => (s.plateAppearances >= QUALIFIED_PA && (s.average >= GOOD_YEAR.average || s.homeRuns >= GOOD_YEAR.homeRuns))
+  || (s.atBats >= GOOD_YEAR.partAtBats && s.average >= GOOD_YEAR.partAverage);
 
 // その年の成績がよければ残りやすく、悪ければ引退しやすい
 function retires(skills, season, age, year) {

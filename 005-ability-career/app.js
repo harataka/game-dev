@@ -99,13 +99,12 @@ const yearsSeen = (player) => player.years.slice(0, game.shown);
 const isRetired = (player) => game.shown >= totalYears(player);
 const hero = () => game.players[game.hero];
 
-// カードに出す能力。引退した選手は、衰えた最後の年ではなく、最高の年の能力を出す
+// カードに出す能力。引退した選手は、引退した年の能力を出す
 function cardFor(player, before) {
   const years = yearsSeen(player);
   if (!years.length) return abilityCard(player.base, player.entrySkills);
-  if (!isRetired(player)) return abilityCard(player.base, years[years.length - 1].skills, before);
-  const best = bestYear(player.years);
-  return abilityCard(player.base, best.skills, null, `能力（最高の年：${best.age}歳）`);
+  const last = years[years.length - 1];
+  return abilityCard(player.base, last.skills, before, isRetired(player) ? `引退した年の能力（${last.age}歳）` : undefined);
 }
 
 // 成績の色分け。[金, オレンジ, 水色] の下限。打率と出塁率は、表示する3桁に丸めて比べる
@@ -329,8 +328,7 @@ function renderRecords() {
       element('p', 'note', `最高の年（${best.age}歳）：打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点　${best.steals}盗塁　出塁率${rate(best.onBase)}`),
       element('p', 'note', record.roles ? `役割：${record.roles}` : ''),
       element('p', 'note', record.positions ? `守備：${record.positions}` : ''),
-      element('p', 'note', '能力は最高の年のもの'),
-      ...abilityCard(record.base, record.skills),
+      grades('素質', BASE_KEYS, BASE_LABELS, record.base, null, baseRankOf),
     );
     return box;
   }) : [element('p', 'note', 'まだ記録はありません。主役が引退すると残ります')]));
