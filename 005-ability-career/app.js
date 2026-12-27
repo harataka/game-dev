@@ -69,6 +69,11 @@ function table(headers, rows) {
   const line = (cells, tag, className) => {
     const tr = element('tr', className);
     tr.append(...cells.map((cell) => {
+      if (cell?.span) {
+        const wide = element(tag, cell.className, cell.text);
+        wide.colSpan = cell.span;
+        return wide;
+      }
       if (!(cell instanceof Node)) return element(tag, '', String(cell));
       const box = element(tag);
       box.append(cell);
@@ -110,7 +115,8 @@ function yearTable(years) {
   return table(
     ['年', '齢', '位', '役', '試', '打率', '本', '点', '盗', '出塁'],
     years.map((s, i) => ({
-      cells: [`${s === best ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
+      cells: s.role === 'injured' ? [i + 1, s.age, { span: 8, className: 'injured', text: 'ケガで全休' }]
+        : [`${s === best && s.role !== 'injured' ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
         ...(s.games ? [s.games, tinted('average', s.average, rate(s.average)), tinted('homeRuns', s.homeRuns, s.homeRuns), tinted('rbi', s.rbi, s.rbi),
           tinted('steals', s.steals, s.steals), tinted('onBase', s.onBase, rate(s.onBase))] : [0, '−', '−', '−', '−', '−'])],
     })),
@@ -206,7 +212,7 @@ function renderCareer() {
 
   const card = element('div', 'player hero');
   card.append(...cardFor(player, years.length > 1 ? years[years.length - 2].skills : null));
-  if (now?.role) card.append(element('p', 'note', `${now.age}歳の役割：${now.position ? `${POSITIONS_005[now.position].label}・` : ''}${ROLES[now.role].label}`));
+  if (now?.role) card.append(element('p', 'note', `${now.age}歳の役割：${now.position && now.role !== 'injured' ? `${POSITIONS_005[now.position].label}・` : ''}${ROLES[now.role].label}`));
   const events = milestones(player).slice(0, game.shown);
   if (now && events[events.length - 1].length) {
     card.append(element('p', 'event', `今年の出来事：${events[events.length - 1].join('／')}`));
@@ -229,7 +235,7 @@ function renderCareer() {
     latest.append(buttons);
   }
   box.append(latest);
-  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。☆は最高の年。数字の色は、高い順に金・オレンジ・水色'));
+  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。ケガで全休した年は成績がありません。☆は最高の年。数字の色は、高い順に金・オレンジ・水色'));
 
   const longest = Math.max(...game.players.map(totalYears));
   if (retired && game.shown >= longest) box.append(...answerElements(player));
@@ -250,7 +256,7 @@ function renderCareer() {
       .sort((a, b) => (b.s ? (b.s.games ? b.s.average : -0.5) : -1) - (a.s ? (a.s.games ? a.s.average : -0.5) : -1))
       .map(({ p, s }) => ({
         className: p === player ? 'best' : '',
-        cells: !s ? [p.name, '引退', '−', '−'] : s.games ? [p.name, rate(s.average), s.homeRuns, s.games] : [p.name, '2軍', '−', 0],
+        cells: !s ? [p.name, '引退', '−', '−'] : s.games ? [p.name, rate(s.average), s.homeRuns, s.games] : [p.name, s.role === 'injured' ? '全休' : '2軍', '−', 0],
       }));
     box.append(element('h2', '', `${game.shown}年目の同期`), table(['選手', '打率', '本', '試'], rows));
   }

@@ -66,15 +66,15 @@ function createBase() {
   return Object.fromEntries(BASE_KEYS.map((key, i) => [key, Math.round(toScale(BASE_SPREAD.mean + BASE_SPREAD.sd * values[i]))]));
 }
 
-// その年齢から次の年齢までの、能力の変化を足す
-function nextSkills(player, skills, age) {
+// その年齢から次の年齢までの、能力の変化を足す。rested（ケガで全休の年）は、伸びず、衰えだけが進む
+function nextSkills(player, skills, age, rested = false) {
   const { base, peakAge, growthType } = player;
   const type = GROWTH_TYPES.find((t) => t.id === growthType);
   const frail = 1.5 - base.physical / 99; // フィジカルが高いほど、衰えは緩やか
   return Object.fromEntries(SKILL_KEYS.map((key) => {
     const { from, decline } = SKILLS[key];
     let change = 0;
-    if (age < peakAge) {
+    if (age < peakAge && !rested) {
       const { min, max, curve } = GROWTH.rate;
       const rate = min + (max - min) * (base[from] / 99) ** curve;
       // ピークに近づくほど伸びは小さくなる。若いうちの伸びは成長タイプで変わる
@@ -86,7 +86,7 @@ function nextSkills(player, skills, age) {
       else if (next === AGING.dropAge) change = -AGING.drop * decline * frail;
       else change = -(next >= AGING.veryLateAge ? AGING.veryLate : next > AGING.dropAge ? AGING.late : AGING.gentle * 1.3) * decline * frail;
     }
-    return [key, toScale(skills[key] + change + normalRandom(0, 1.2))];
+    return [key, toScale(skills[key] + change + (rested ? 0 : normalRandom(0, 1.2)))];
   }));
 }
 

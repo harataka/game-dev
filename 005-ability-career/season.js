@@ -27,6 +27,7 @@ const ROLES = {
   runner: { label: '代走', short: '走', need: 70, games: 85, pa: 0.4, until: 33, score: (s) => s.run },
   bench: { label: '控え', short: '控' },
   farm: { label: '2軍', short: '2軍' },
+  injured: { label: 'ケガで全休', short: '傷' },
 };
 
 // その能力で務まる専門の役割（なければ undefined）。複数あれば、線を大きく超えるもの
@@ -49,6 +50,9 @@ const expected = (skills) => ({
   steals: 48 * (skills.run / 99) ** 3,
 });
 
+// 出場がない年（2軍、ケガで全休）の成績
+const blankSeason = (age, position, role) => ({ age, position, role, games: 0, plateAppearances: 0, atBats: 0, hits: 0, homeRuns: 0, rbi: 0, steals: 0, walks: 0, average: 0, onBase: 0 });
+
 // 1年の成績。skills はその年の能力
 function playSeason(player, skills, age, position) {
   const value = battingValue(skills) - offsetOf(position);
@@ -62,7 +66,7 @@ function playSeason(player, skills, age, position) {
   let role = roleOf(skills, value);
   const power = value + normalRandom(0, FIRST_TEAM.noise);
   if (role === 'bench' && power < FIRST_TEAM.line) {
-    return { age, position, role: 'farm', games: 0, plateAppearances: 0, atBats: 0, hits: 0, homeRuns: 0, rbi: 0, steals: 0, walks: 0, average: 0, onBase: 0 };
+    return blankSeason(age, position, 'farm');
   }
   const ramp = role === 'bench' ? clamp(0.2 + (power - FIRST_TEAM.line) / FIRST_TEAM.full, { min: 0.2, max: 1 }) : 1;
   const { center: rival, width, floor } = COMPETITION;
