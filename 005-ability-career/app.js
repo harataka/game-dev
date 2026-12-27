@@ -234,7 +234,7 @@ function renderCareer() {
   } else {
     const buttons = element('div', 'buttons');
     buttons.append(
-      button('1年進める', 'primary', () => advance(game.shown + 1)),
+      Object.assign(button('1年進める', 'primary', () => advance(game.shown + 1)), { id: 'next-year', title: 'ショートカット：Enterキー' }),
       button('生涯を一気に流す', '', () => advance(totalYears(player))),
     );
     latest.append(buttons);
@@ -307,6 +307,16 @@ function newGame() {
   game = { players: createGroup(), hero: null, shown: 0, saved: false };
   finishTurn();
 }
+
+// キーボードの Enter で「1年進める」。ほかのボタンや見出しを選んでいるときは、そちらを優先する。押しっぱなしでは進まない
+addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+  if (event.target.closest('button, summary, a') && event.target.id !== 'next-year') return;
+  const next = byId('next-year');
+  if (!next) return;
+  event.preventDefault();
+  next.click();
+});
 
 byId('clear-records').addEventListener('click', () => {
   if (!confirm('歴代記録をすべて消しますか？元には戻せません。')) return;
