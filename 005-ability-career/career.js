@@ -10,6 +10,8 @@ const ROUTES = [
   { label: '社会人', weight: 25, ages: [[22, 2], [23, 3], [24, 2.5], [25, 2], [26, 1.5], [27, 1], [28, 0.7], [29, 0.5]] },
 ];
 // 引退の線：年齢が上がるほど、高い力が必要になる [年齢, 総合力]
+// 打席。割合は実際のプロ野球のおよその目安で、成績には影響しない
+const BAT_HANDS = [['右', 60], ['左', 36], ['両', 4]];
 const RETIRE_LINE = [[20, 22], [24, 42], [28, 50], [32, 54], [36, 55], [40, 59], [43, 66]];
 const RETIRE_NOISE = 2;
 // 好成績（規定打席に届き、打率か本塁打がこの値以上）の年は、引退しない。
@@ -61,16 +63,19 @@ function createRookie() {
     player = createPlayer(entryAge);
   } while (battingValue(player.entrySkills) < DRAFT_LINE - Math.max(0, 24 - entryAge) * 1.5 && !specialtyOf(player.entrySkills));
   player.route = route.label;
+  player.bats = pickWeighted(BAT_HANDS, ([, weight]) => weight)[0];
   player.years = liveCareer(player);
   return player;
 }
 
-// 同期7人。名前は重ならない
+// 同期7人。苗字どうし、名前どうしも重ならない（見間違えないように）
 function createGroup() {
   const players = [];
   while (players.length < GROUP_SIZE) {
     const player = createRookie();
-    if (!players.some((p) => p.name === player.name)) players.push(player);
+    const [family, given] = player.name.split(' ');
+    const clash = players.some((p) => p.name.split(' ')[0] === family || p.name.split(' ')[1] === given);
+    if (!clash) players.push(player);
   }
   return players;
 }
@@ -86,7 +91,12 @@ function classRank(players, player, year, key) {
 }
 
 const sumOf = (years, key) => years.reduce((sum, s) => sum + s[key], 0);
-const bestYear = (years) => years.reduce((best, s) => (seasonValue(s) > seasonValue(best) ? s : best));
+// 1軍に出た年の中から選ぶ。一度も出ていなければ、力がいちばんあった年
+const bestYear = (years) => {
+  const played = years.filter((s) => s.games > 0);
+  const value = played.length ? seasonValue : (s) => battingValue(s.skills);
+  return (played.length ? played : years).reduce((best, s) => (value(s) > value(best) ? s : best));
+};
 
 // 「レギュラー8年・代打3年」のような、役割ごとの年数
 const roleSummary = (years) => Object.entries(ROLES)
@@ -104,7 +114,7 @@ function makeRecord(player) {
   const best = bestYear(player.years);
   const { skills, ...stats } = best;
   return {
-    name: player.name, route: player.route, entryAge: player.entryAge,
+    name: player.name, bats: player.bats, route: player.route, entryAge: player.entryAge,
     retireAge: player.years[player.years.length - 1].age, seasons: player.years.length,
     base: player.base, skills, // 能力は最高シーズンの時点
     hits: sumOf(player.years, 'hits'), homeRuns: sumOf(player.years, 'homeRuns'),
@@ -128,6 +138,7 @@ function milestones(player) {
   return player.years.map((s, i) => {
     const list = [];
     first(list, s.role, ROLE_EVENTS[s.role], ROLE_EVENTS[s.role]);
+    first(list, 'debut', s.games > 0, '1軍デビュー');
     first(list, 'hit', s.hits > 0, 'プロ初安打');
     first(list, 'homer', s.homeRuns > 0, 'プロ初本塁打');
     first(list, 'regular', s.games >= 100, 'レギュラー定着（100試合出場）');

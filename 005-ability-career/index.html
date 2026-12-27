@@ -20,12 +20,14 @@
     .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin: 0.8rem 0; }
     .player { margin-bottom: 0.5rem; padding: 0.5rem 0.6rem; border: 1px solid #555; border-radius: 0.5rem; background: #1c1c1c; }
     .hero { border-color: #ffd700; }
-    .hero h2 { margin: 0; }
+    .name { margin: 0; font-weight: bold; }
+    h2.name { margin-top: 0.5rem; }
+    #latest { padding-bottom: 0.3rem; }
     summary { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .meta { margin-left: 0.5rem; font-size: 0.75rem; color: #aaa; }
-    .grades { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.7rem; margin-top: 0.4rem; font-size: 0.8rem; }
+    .grades { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.45rem; margin-top: 0.4rem; font-size: 0.78rem; }
     .grades-title { width: 100%; font-size: 0.7rem; color: #888; }
-    .label { color: #bbb; margin-right: 0.2rem; }
+    .label { color: #bbb; margin-right: 0.1rem; }
     .rank { font-size: 1rem; }
     .rank-S { color: #ff6b6b; } .rank-A { color: #ffd700; } .rank-B { color: #ff9933; } .rank-C { color: #7ee787; }
     .rank-D { color: #6ecbff; } .rank-E { color: #ddd; } .rank-F, .rank-G { color: #888; }
@@ -45,10 +47,9 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #36</p>
+    <p id="version">PR #37</p>
     <p id="number">No.005</p>
     <h1>能力値と野球人生</h1>
-    <p class="note">同期入団の7人から主役を選び、その野球人生を見届けます。素質は生まれつきで変わりません。能力は素質から育ち、やがて衰えます。ランクは S が最高、G が最低です。打てなくても、守備・足・代打の一芸で長く残る選手がいます。</p>
     <p id="notice" class="note"></p>
     <div id="main"></div>
     <h2>歴代記録（通算成績のよい順に10人）</h2>
@@ -58,11 +59,11 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 乱数と名前は 002 の部品を使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=36"></script>
-  <script src="../002-player-generator/generator.js?v=36"></script>
-  <script src="abilities.js?v=36"></script>
-  <script src="season.js?v=36"></script>
-  <script src="career.js?v=36"></script>
-  <script src="app.js?v=36"></script>
+  <script src="../002-player-generator/names-data.js?v=37"></script>
+  <script src="../002-player-generator/generator.js?v=37"></script>
+  <script src="abilities.js?v=37"></script>
+  <script src="season.js?v=37"></script>
+  <script src="career.js?v=37"></script>
+  <script src="app.js?v=37"></script>
 </body>
 </html>

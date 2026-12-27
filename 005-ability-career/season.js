@@ -4,6 +4,11 @@ const SEASON_GAMES = 143;
 // 出番の競争。レギュラー級でも、打撃の総合力が center を大きく超えないと、出場が floor 割まで減る
 const COMPETITION = { center: 56, width: 5, floor: 0.45 };
 const STARTER_GAMES = 80; // これより少ない年は、レギュラーと呼ばず控えにする
+// 一芸のない選手は、打撃の総合力が line に届くまで1軍に出られない。noise は首脳陣の見立ての揺れ
+// 上がりたての控えは出番が少なく、line から full 上回ると本来の出番になる
+const FIRST_TEAM = { line: 40, noise: 2, full: 12 };
+// 不振のレギュラーは途中で外される。打率が line を下回った分だけ出場が減る（1分につき1割、最大で floor 割まで）
+const SLUMP = { line: 0.22, perPoint: 10, floor: 0.45 };
 // 隠しの内部パラメーター。素質から決まる
 const stabilityOf = (player) => player.base.mental / 99;   // 安定感：成績のブレを小さくする
 const staminaOf = (player) => player.base.physical / 99;   // スタミナ：試合数と、後半の失速
@@ -21,6 +26,7 @@ const ROLES = {
   defense: { label: '守備固め', short: '守', need: 62, games: 100, pa: 1.2, until: 35, score: (s) => 0.7 * s.field + 0.3 * s.arm },
   runner: { label: '代走', short: '走', need: 70, games: 85, pa: 0.4, until: 33, score: (s) => s.run },
   bench: { label: '控え', short: '控' },
+  farm: { label: '2軍', short: '2軍' },
 };
 
 // その能力で務まる専門の役割（なければ undefined）。複数あれば、線を大きく超えるもの
@@ -52,11 +58,16 @@ function playSeason(player, skills, age) {
   const regular = 1 / (1 + Math.exp(-(battingValue(skills) - 39) / 5));
   const health = clamp(0.7 + 0.32 * stamina - Math.max(0, age - 33) * 0.015 + normalRandom(0, 0.09), { min: 0.25, max: 1 });
   let role = roleOf(skills);
+  const power = battingValue(skills) + normalRandom(0, FIRST_TEAM.noise);
+  if (role === 'bench' && power < FIRST_TEAM.line) {
+    return { age, role: 'farm', games: 0, plateAppearances: 0, atBats: 0, hits: 0, homeRuns: 0, rbi: 0, steals: 0, walks: 0, average: 0, onBase: 0 };
+  }
+  const ramp = role === 'bench' ? clamp(0.2 + (power - FIRST_TEAM.line) / FIRST_TEAM.full, { min: 0.2, max: 1 }) : 1;
   const { center: rival, width, floor } = COMPETITION;
   const playShare = floor + (1 - floor) / (1 + Math.exp(-(battingValue(skills) - rival) / width));
   const special = ROLES[role].need ? ROLES[role] : null;
   const games = special ? Math.round(clamp(special.games * health * Math.exp(normalRandom(0, 0.15)), { min: 10, max: SEASON_GAMES }))
-    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health * (role === 'regular' ? playShare : 1), { min: 0.03, max: 1 }));
+    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health * (role === 'regular' ? playShare : ramp), { min: 0.01, max: 1 }));
   if (role === 'regular' && games < STARTER_GAMES) role = 'bench';
   const plateAppearances = Math.round(games * (special ? special.pa : 1.6 + 2.6 * regular));
   const walks = Math.round(plateAppearances * clamp(center.walk + normalRandom(0, 0.008), { min: 0.02, max: 0.2 }));
@@ -72,11 +83,25 @@ function playSeason(player, skills, age) {
   // 代走は打席がなくても走る
   const steals = Math.round(center.steals * (role === 'runner' ? games / SEASON_GAMES : share) * wave(0.2));
   const rbi = Math.round((homeRuns * 1.6 + (hits - homeRuns) * 0.27) * wave(0.1));
-  return {
+  const season = {
     age, role, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
     average: atBats ? hits / atBats : 0,
     onBase: plateAppearances ? (hits + walks) / plateAppearances : 0,
   };
+  return role === 'regular' ? benchForSlump(season) : season;
+}
+
+// 不振の年は、出場も成績の数も減らす（打率と出塁率は変えない）
+function benchForSlump(season) {
+  const keep = clamp(1 - (SLUMP.line - season.average) * SLUMP.perPoint, { min: SLUMP.floor, max: 1 });
+  if (keep === 1) return season;
+  for (const key of ['games', 'plateAppearances', 'atBats', 'hits', 'homeRuns', 'rbi', 'steals', 'walks']) {
+    season[key] = Math.round(season[key] * keep);
+  }
+  season.average = season.atBats ? season.hits / season.atBats : 0;
+  season.onBase = season.plateAppearances ? (season.hits + season.walks) / season.plateAppearances : 0;
+  if (season.games < STARTER_GAMES) season.role = 'bench';
+  return season;
 }
 
 // 守備と肩で防ぐ失点（1年、平均的な守備との差）。将来、リーグに組み込むときに使う。今の画面では使わない

@@ -4,7 +4,6 @@ const RECORD_KEY = '005-records';
 const RECORD_MAX = 10;
 const byId = (id) => document.getElementById(id);
 let game; // { players, hero, shown, saved }  hero は主役の番号（未定なら null）、shown は見終わった年数
-let picked = null; // 主役を選ぶ画面で、開いている選手
 
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -37,17 +36,20 @@ function write(key, value) {
 }
 
 const rate = (value) => value.toFixed(3).replace(/^0/, '');
-const entryText = (p) => `${p.route}・${p.entryAge}歳で入団`;
+const profile = (p) => `${p.route}　${p.entryAge}歳${p.bats ? `　${p.bats}打ち` : ''}`;
+// 素質は、5段階で表す
+const BASE_RANKS = [[73, 'A'], [58, 'B'], [43, 'C'], [28, 'D'], [0, 'E']];
+const baseRankOf = (value) => BASE_RANKS.find(([min]) => Math.round(value) >= min)?.[1] || 'E';
 
 // 能力をランクで並べる。before があれば、ランクが上がった・下がった印を付ける
-function grades(title, keys, labels, values, before) {
+function grades(title, keys, labels, values, before, toRank = rankOf) {
   const box = element('div', 'grades');
   box.append(element('div', 'grades-title', title));
   for (const key of keys) {
-    const rank = rankOf(values[key]);
+    const rank = toRank(values[key]);
     const cell = element('div', 'grade');
     cell.append(element('span', 'label', labels[key]), element('b', `rank rank-${rank}`, rank));
-    if (before && rankOf(before[key]) !== rank) {
+    if (before && toRank(before[key]) !== rank) {
       const up = values[key] > before[key];
       cell.append(element('small', up ? 'up' : 'down', up ? '▲' : '▼'));
     }
@@ -57,9 +59,9 @@ function grades(title, keys, labels, values, before) {
 }
 
 const SKILL_LABELS = Object.fromEntries(SKILL_KEYS.map((key) => [key, SKILLS[key].label]));
-const abilityCard = (base, skills, before) => [
-  grades('素質', BASE_KEYS, BASE_LABELS, base),
-  grades('能力', SKILL_KEYS, SKILL_LABELS, skills, before),
+const abilityCard = (base, skills, before, title = '能力') => [
+  grades('素質', BASE_KEYS, BASE_LABELS, base, null, baseRankOf),
+  grades(title, SKILL_KEYS, SKILL_LABELS, skills, before),
 ];
 
 function table(headers, rows) {
@@ -81,6 +83,15 @@ const yearsSeen = (player) => player.years.slice(0, game.shown);
 const isRetired = (player) => game.shown >= totalYears(player);
 const hero = () => game.players[game.hero];
 
+// カードに出す能力。引退した選手は、衰えた最後の年ではなく、最高の年の能力を出す
+function cardFor(player, before) {
+  const years = yearsSeen(player);
+  if (!years.length) return abilityCard(player.base, player.entrySkills);
+  if (!isRetired(player)) return abilityCard(player.base, years[years.length - 1].skills, before);
+  const best = bestYear(player.years);
+  return abilityCard(player.base, best.skills, null, `能力（最高の年：${best.age}歳）`);
+}
+
 // 年度別成績。classmates を渡すと、同期内順位の列を付ける
 function yearTable(player, years, ranked) {
   const best = years.length ? bestYear(years) : null;
@@ -92,7 +103,8 @@ function yearTable(player, years, ranked) {
     ['年', '齢', '役', '試', '打率', '本', '点', '盗', '出塁', ...(ranked ? ['率順', '本順'] : [])],
     years.map((s, i) => ({
       className: s === best ? 'best' : '',
-      cells: [i + 1, s.age, ROLES[s.role]?.short || '−', s.games, rate(s.average), s.homeRuns, s.rbi, s.steals, rate(s.onBase),
+      cells: [i + 1, s.age, ROLES[s.role]?.short || '−',
+        ...(s.games ? [s.games, rate(s.average), s.homeRuns, s.rbi, s.steals, rate(s.onBase)] : [0, '−', '−', '−', '−', '−']),
         ...(ranked ? [rankText(i, 'average'), rankText(i, 'homeRuns')] : [])],
     })),
   );
@@ -100,17 +112,20 @@ function yearTable(player, years, ranked) {
 
 const totalsText = (years) => `通算 ${sumOf(years, 'hits')}安打　${sumOf(years, 'homeRuns')}本塁打　${sumOf(years, 'rbi')}打点　${sumOf(years, 'steals')}盗塁`;
 
-// 同期1人分。開くと能力と成績が出る
-function classmate(player, open) {
+// 同期1人分のカード。成績は、開くと出る
+function classmate(player) {
   const years = yearsSeen(player);
   const now = years.length ? years[years.length - 1] : null;
-  const box = element('details', 'player');
-  box.open = open;
-  const summary = element('summary');
-  const state = game.hero === null || !now ? '' : isRetired(player) ? `${now.age}歳で引退` : `${now.age}歳`;
-  summary.append(element('span', '', player.name), element('span', 'meta', `${entryText(player)}${state ? `　${state}` : ''}`));
-  box.append(summary, ...abilityCard(player.base, now ? now.skills : player.entrySkills));
-  if (now) box.append(element('p', 'note', totalsText(years)), yearTable(player, years, false));
+  const box = element('div', 'player');
+  const title = element('div');
+  const state = !now ? '' : isRetired(player) ? `　→ ${now.age}歳で引退` : `　→ 現在${now.age}歳`;
+  title.append(element('span', 'name', player.name), element('span', 'meta', `${profile(player)}${state}`));
+  box.append(title, ...cardFor(player));
+  if (now) {
+    const more = element('details');
+    more.append(element('summary', 'note', '年度別成績を見る'), yearTable(player, years, false));
+    box.append(element('p', 'note', totalsText(years)), more);
+  }
   return box;
 }
 
@@ -118,12 +133,7 @@ function renderPick() {
   const box = byId('main');
   box.append(element('h2', '', '同期の7人から、主役を1人選んでください'));
   game.players.forEach((player, i) => {
-    const card = classmate(player, i === picked);
-    card.querySelector('summary').addEventListener('click', (event) => {
-      event.preventDefault();
-      picked = picked === i ? null : i;
-      render();
-    });
+    const card = classmate(player);
     card.append(button('この選手を主役にする', 'primary', () => {
       game.hero = i;
       finishTurn();
@@ -132,6 +142,9 @@ function renderPick() {
     box.append(card);
   });
 }
+
+// 最新の年の成績、能力、ボタンが一画面に入る位置まで動かす
+const showLatest = () => byId('latest').scrollIntoView({ block: 'end' });
 
 // 主役の引退を見届けたら、歴代記録に残す（1回だけ）
 function saveRecord() {
@@ -147,6 +160,7 @@ function advance(years) {
   game.shown = years;
   saveRecord();
   finishTurn();
+  showLatest();
 }
 
 // 同期7人の通算成績を並べて、主役が何位だったかを見せる。全員の野球人生を見終わってから出す
@@ -174,24 +188,28 @@ function renderCareer() {
   const now = years.length ? years[years.length - 1] : null;
   const retired = isRetired(player);
 
-  const head = element('div', 'player hero');
-  head.append(
-    element('h2', '', player.name),
-    element('p', 'note', `${entryText(player)}　${!now ? '開幕前' : retired ? `${game.shown}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
-    ...abilityCard(player.base, now ? now.skills : player.entrySkills, years.length > 1 ? years[years.length - 2].skills : null),
+  // 上から、年度別成績 → 今の能力 → ボタン
+  const latest = element('div');
+  latest.id = 'latest';
+  latest.append(
+    element('h2', 'name', player.name),
+    element('p', 'note', `${profile(player)}　／　${!now ? '開幕前' : retired ? `${totalYears(player)}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
   );
-  if (now?.role) head.append(element('p', 'note', `${now.age}歳の役割：${ROLES[now.role].label}`));
+  if (now) latest.append(yearTable(player, years, true), element('p', 'note center', totalsText(years)));
+
+  const card = element('div', 'player hero');
+  card.append(...cardFor(player, years.length > 1 ? years[years.length - 2].skills : null));
+  if (now?.role) card.append(element('p', 'note', `${now.age}歳の役割：${ROLES[now.role].label}`));
   const events = milestones(player).slice(0, game.shown);
   if (now && events[events.length - 1].length) {
-    head.append(element('p', 'event', `今年の出来事：${events[events.length - 1].join('／')}`));
+    card.append(element('p', 'event', `今年の出来事：${events[events.length - 1].join('／')}`));
   }
-  box.append(head);
+  latest.append(card);
 
   if (retired) {
     const best = bestYear(player.years);
-    box.append(
-      element('p', 'summary', totalsText(player.years)),
-      element('p', 'note center', `最高の年：${best.age}歳　打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点`),
+    latest.append(
+      element('p', 'note center', best.games ? `最高の年：${best.age}歳　打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点` : '1軍の試合には出られませんでした'),
       game.recordRank === undefined ? '' : element('p', 'note center', game.recordRank === 0
         ? `歴代${RECORD_MAX}位以内に届かず、記録には残りませんでした` : `歴代記録に残りました（${game.recordRank}位）`),
     );
@@ -201,9 +219,10 @@ function renderCareer() {
       button('1年進める', 'primary', () => advance(game.shown + 1)),
       button('生涯を一気に流す', '', () => advance(totalYears(player))),
     );
-    box.append(buttons);
-    if (years.length) box.append(element('p', 'note center', totalsText(years)));
+    latest.append(buttons);
   }
+  box.append(latest);
+  if (now) box.append(element('p', 'note', '役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。率順・本順は、その年の現役の同期の中の順位。黄色は最高の年'));
 
   const longest = Math.max(...game.players.map(totalYears));
   if (retired && game.shown >= longest) box.append(...answerElements(player));
@@ -218,20 +237,18 @@ function renderCareer() {
   }
 
   if (now) {
-    box.append(element('h2', '', '年度別成績'), element('p', 'note', '役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え。率順・本順は、その年の現役の同期の中の順位。黄色は最高の年'), yearTable(player, years, true));
-
     // いちばん新しい年の、同期の比較
     const rows = game.players
       .map((p) => ({ p, s: p.years[game.shown - 1] }))
-      .sort((a, b) => (b.s ? b.s.average : -1) - (a.s ? a.s.average : -1))
+      .sort((a, b) => (b.s ? (b.s.games ? b.s.average : -0.5) : -1) - (a.s ? (a.s.games ? a.s.average : -0.5) : -1))
       .map(({ p, s }) => ({
         className: p === player ? 'best' : '',
-        cells: s ? [p.name, rate(s.average), s.homeRuns, s.games] : [p.name, '引退', '−', '−'],
+        cells: !s ? [p.name, '引退', '−', '−'] : s.games ? [p.name, rate(s.average), s.homeRuns, s.games] : [p.name, '2軍', '−', 0],
       }));
     box.append(element('h2', '', `${game.shown}年目の同期`), table(['選手', '打率', '本', '試'], rows));
   }
 
-  box.append(element('h2', '', 'ほかの同期'), ...game.players.filter((p) => p !== player).map((p) => classmate(p, false)));
+  box.append(element('h2', '', 'ほかの同期'), ...game.players.filter((p) => p !== player).map(classmate));
 }
 
 function renderRecords() {
@@ -244,7 +261,7 @@ function renderRecords() {
     const { best } = record;
     box.append(
       summary,
-      element('p', 'note', `${record.route}・${record.entryAge}歳入団 → ${record.retireAge}歳引退（${record.seasons}年）　通算${record.steals}盗塁`),
+      element('p', 'note', `${profile(record)} → ${record.retireAge}歳で引退（${record.seasons}年）　通算${record.steals}盗塁`),
       element('p', 'note', `最高の年（${best.age}歳）：打率${rate(best.average)}　${best.homeRuns}本塁打　${best.rbi}打点　${best.steals}盗塁　出塁率${rate(best.onBase)}`),
       element('p', 'note', record.roles ? `役割：${record.roles}` : ''),
       element('p', 'note', '能力は最高の年のもの'),
@@ -267,7 +284,6 @@ function finishTurn() {
 }
 
 function newGame() {
-  picked = null;
   game = { players: createGroup(), hero: null, shown: 0, saved: false };
   finishTurn();
 }
