@@ -1,4 +1,4 @@
-// 能力値から1年の成績を作る。画面には触れない（abilities.js を先に読み込む）
+// 能力値から1年の成績を作る。画面には触れない（abilities.js と positions.js を先に読み込む）
 
 const SEASON_GAMES = 143;
 // 出番の競争。レギュラー級でも、打撃の総合力が center を大きく超えないと、出場が floor 割まで減る
@@ -34,9 +34,10 @@ const specialtyOf = (skills) => ['pinch', 'defense', 'runner']
   .filter((id) => ROLES[id].score(skills) >= ROLES[id].need)
   .sort((a, b) => (ROLES[b].score(skills) - ROLES[b].need) - (ROLES[a].score(skills) - ROLES[a].need))[0];
 
-function roleOf(skills) {
+// value は、守備位置の分を差し引いた打撃の総合力
+function roleOf(skills, value) {
   const special = specialtyOf(skills);
-  if (battingValue(skills) >= REGULAR_LINE[special ? 'specialist' : 'plain']) return 'regular';
+  if (value >= REGULAR_LINE[special ? 'specialist' : 'plain']) return 'regular';
   return special || 'bench';
 }
 
@@ -49,25 +50,27 @@ const expected = (skills) => ({
 });
 
 // 1年の成績。skills はその年の能力
-function playSeason(player, skills, age) {
+function playSeason(player, skills, age, position) {
+  const value = battingValue(skills) - offsetOf(position);
   const stability = stabilityOf(player);
   const stamina = staminaOf(player);
   const tired = 1 - stamina; // 後半の失速
   const center = expected(skills);
   // 力がある選手ほど多く出る。体が弱いと欠場が増える
-  const regular = 1 / (1 + Math.exp(-(battingValue(skills) - 39) / 5));
+  const regular = 1 / (1 + Math.exp(-(value - 39) / 5));
   const health = clamp(0.7 + 0.32 * stamina - Math.max(0, age - 33) * 0.015 + normalRandom(0, 0.09), { min: 0.25, max: 1 });
-  let role = roleOf(skills);
-  const power = battingValue(skills) + normalRandom(0, FIRST_TEAM.noise);
+  let role = roleOf(skills, value);
+  const power = value + normalRandom(0, FIRST_TEAM.noise);
   if (role === 'bench' && power < FIRST_TEAM.line) {
-    return { age, role: 'farm', games: 0, plateAppearances: 0, atBats: 0, hits: 0, homeRuns: 0, rbi: 0, steals: 0, walks: 0, average: 0, onBase: 0 };
+    return { age, position, role: 'farm', games: 0, plateAppearances: 0, atBats: 0, hits: 0, homeRuns: 0, rbi: 0, steals: 0, walks: 0, average: 0, onBase: 0 };
   }
   const ramp = role === 'bench' ? clamp(0.2 + (power - FIRST_TEAM.line) / FIRST_TEAM.full, { min: 0.2, max: 1 }) : 1;
   const { center: rival, width, floor } = COMPETITION;
-  const playShare = floor + (1 - floor) / (1 + Math.exp(-(battingValue(skills) - rival) / width));
+  const playShare = floor + (1 - floor) / (1 + Math.exp(-(value - rival) / width));
   const special = ROLES[role].need ? ROLES[role] : null;
+  const rest = POSITIONS_005[position]?.games || 1; // 捕手は休みが多い
   const games = special ? Math.round(clamp(special.games * health * Math.exp(normalRandom(0, 0.15)), { min: 10, max: SEASON_GAMES }))
-    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health * (role === 'regular' ? playShare : ramp), { min: 0.01, max: 1 }));
+    : Math.round(SEASON_GAMES * clamp((0.12 + 0.88 * regular) * health * (role === 'regular' ? playShare : ramp) * rest, { min: 0.01, max: 1 }));
   if (role === 'regular' && games < STARTER_GAMES) role = 'bench';
   const plateAppearances = Math.round(games * (special ? special.pa : 1.6 + 2.6 * regular));
   const walks = Math.round(plateAppearances * clamp(center.walk + normalRandom(0, 0.008), { min: 0.02, max: 0.2 }));
@@ -84,7 +87,7 @@ function playSeason(player, skills, age) {
   const steals = Math.round(center.steals * (role === 'runner' ? games / SEASON_GAMES : share) * wave(0.2));
   const rbi = Math.round((homeRuns * 1.6 + (hits - homeRuns) * 0.27) * wave(0.1));
   const season = {
-    age, role, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
+    age, position, role, games, plateAppearances, atBats, hits, homeRuns, rbi, steals, walks,
     average: atBats ? hits / atBats : 0,
     onBase: plateAppearances ? (hits + walks) / plateAppearances : 0,
   };
