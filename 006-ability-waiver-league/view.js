@@ -1,0 +1,151 @@
+// 画面の共通部品（描くだけ。進行は league.js）
+const byId = (id) => document.getElementById(id);
+
+function element(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function button(label, className, onClick) {
+  const el = element('button', className, label);
+  el.type = 'button';
+  el.addEventListener('click', onClick);
+  return el;
+}
+
+const rate = (value) => value.toFixed(3).replace(/^0/, '');
+const signed = (value) => `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(value)}`;
+// 素質は5段階（005 と同じ）
+const BASE_RANKS = [[73, 'A'], [58, 'B'], [43, 'C'], [28, 'D'], [0, 'E']];
+const baseRankOf = (value) => BASE_RANKS.find(([min]) => Math.round(value) >= min)?.[1] || 'E';
+const SKILL_LABELS = Object.fromEntries(SKILL_KEYS.map((key) => [key, SKILLS[key].label]));
+const SKILL_SHORT = { meet: 'ミ', power: 'パ', eye: '眼', run: '走', field: '守', arm: '肩' };
+
+const rankElement = (rank, tag = 'b') => element(tag, `rank rank-${rank}`, rank);
+
+// 能力をランクで並べる。before があれば、ランクが変わった項目に ▲▼ を付ける
+function grades(title, keys, labels, values, before, toRank) {
+  const box = element('div', 'grades');
+  box.append(element('span', 'grades-title', title));
+  for (const key of keys) {
+    const rank = toRank(values[key]);
+    const cell = element('span', 'grade');
+    cell.append(element('span', 'label', labels[key]), rankElement(rank));
+    if (before && toRank(before[key]) !== rank) {
+      const up = values[key] > before[key];
+      cell.append(element('small', up ? 'up' : 'down', up ? '▲' : '▼'));
+    }
+    box.append(cell);
+  }
+  return box;
+}
+
+const abilityRows = (player, before) => [
+  grades('素質', BASE_KEYS, BASE_LABELS, player.base, null, baseRankOf),
+  grades('能力', SKILL_KEYS, SKILL_LABELS, player.skills, before, rankOf),
+];
+
+const badge = (text, className) => element('span', `badge ${className}`, text);
+const posLabel = (position) => (position === '指' ? 'DH' : position);
+const profileText = (p) => `${posLabel(p.position)}・${p.age}歳・${p.route}`;
+
+function titleRow(player, heading) {
+  const row = element('div', 'title');
+  row.append(element('span', 'name', heading), element('span', 'meta', profileText(player)));
+  return row;
+}
+
+// 去年の成績。出ていない年は、その理由を出す
+function statsLine(player) {
+  const s = player.stats;
+  if (!s) return element('div', 'stats muted', player.years ? '去年の成績はありません' : '新人');
+  if (!s.games) return element('div', 'stats muted', '去年は出場なし');
+  return element('div', 'stats', `去年 ${s.games}試 ${rate(averageOf(s))} ${s.homeRuns}本 ${s.rbi}点 ${s.steals}盗`);
+}
+
+function historyElement(player) {
+  const box = element('details', 'history');
+  const { games, hits, homeRuns } = player.totals;
+  box.append(element('summary', 'note', '経歴'), element('p', 'note', `通算 ${games}試合 ${hits}安打 ${homeRuns}本塁打`),
+    ...player.moves.map((text) => element('p', 'note', text)));
+  return box;
+}
+
+// rows は順位順の成績。全36チーム、または上位5・下位5・自チームの要約
+function standingsTable(career, standings, { full = false, tags = false } = {}) {
+  const table = element('table', 'standings');
+  const line = (cells, className, tag = 'td') => {
+    const tr = element('tr', className);
+    tr.append(...cells.map((text) => element(tag, '', text)));
+    return tr;
+  };
+  table.append(line(['順位', 'チーム', '勝', '敗', '得失点'], '', 'th'));
+  let skipped = false;
+  standings.forEach((row, i) => {
+    if (!full && i >= 5 && i < standings.length - 5 && row.id !== OWN) {
+      if (!skipped) table.append(line(['', '⋮', '', '', ''], 'gap'));
+      skipped = true;
+      return;
+    }
+    skipped = false;
+    const team = career.teams[row.id];
+    const tr = line([i + 1, team.name, row.wins, row.losses, signed(row.runsFor - row.runsAgainst)], row.id === OWN ? 'own' : '');
+    if (tags && row.id !== OWN) tr.children[1].append(characterElement(team));
+    table.append(tr);
+  });
+  return table;
+}
+
+// 他チームの色：方針と評価軸の好み
+function characterElement(team) {
+  const box = element('span', 'character');
+  box.append(element('span', 'tag', POLICIES[team.policy]), element('span', `tag ${team.taste}`, TASTES[team.taste].label));
+  return box;
+}
+
+// 他チームの一覧（指名順）。moves はその年の補強
+function teamsElement(career, title, moves, order) {
+  const details = element('details');
+  details.append(element('summary', '', title));
+  details.addEventListener('toggle', () => {
+    if (!details.open || details.children.length > 1) return;
+    for (const id of order.filter((i) => i !== OWN)) {
+      const team = career.teams[id];
+      const row = element('div', 'team');
+      row.append(element('div', '', team.name), characterElement(team));
+      for (const m of moves.filter((move) => move.team === id)) {
+        row.append(element('div', 'note', `${m.kind} ${posLabel(m.position)} ${m.in}（${m.age}歳）← ${m.out}`));
+      }
+      details.append(row);
+    }
+  });
+  return details;
+}
+
+// 自チーム15人の早見表（能力は項目ごとのランクだけ。合計の点数は出さない）
+function rosterTable(career) {
+  const table = element('table', 'roster-table');
+  const head = element('tr');
+  head.append(...['守', '選手', '齢', ...SKILL_KEYS.map((k) => SKILL_SHORT[k])].map((t) => element('th', '', t)));
+  table.append(head);
+  const { players } = career.teams[OWN];
+  for (const position of POSITIONS) {
+    for (const player of players.filter((p) => p.position === position)) {
+      const tr = element('tr');
+      const name = element('td', '', player.name);
+      if (player.retiring) name.append(badge('引退', 'out'));
+      if (player.injured) name.append(badge('全休', 'out'));
+      if (player.joined === career.year) name.append(badge('新', 'new'));
+      tr.append(element('td', '', posLabel(position)), name, element('td', '', player.age),
+        ...SKILL_KEYS.map((key) => {
+          const td = element('td');
+          td.append(rankElement(rankOf(player.skills[key])));
+          return td;
+        }));
+      table.append(tr);
+    }
+  }
+  return table;
+}
