@@ -1,4 +1,4 @@
-// 同期7人の野球人生と、歴代記録に残す内容。画面には触れない（abilities.js と season.js を先に読み込む）
+// 同期7人の野球人生と、歴代記録に残す内容。画面には触れない（abilities.js、positions.js、season.js を先に読み込む）
 
 const GROUP_SIZE = 7;
 const LAST_AGE = 46;   // ここで必ず引退
@@ -39,15 +39,17 @@ function retires(skills, season, age, year) {
   const special = specialtyOf(skills);
   if (special && age + normalRandom(0, 1.5) <= ROLES[special].until) return false;
   const form = season.atBats >= 100 ? (season.average - expected(skills).average) * 100 : 0;
-  return battingValue(skills) + form + normalRandom(0, RETIRE_NOISE) < lineAt(age);
+  return battingValue(skills) - offsetOf(season.position) + form + normalRandom(0, RETIRE_NOISE) < lineAt(age);
 }
 
 // 1人の生涯を最後まで作る。画面では、これを1年ずつ見せていく
 function liveCareer(player) {
   let skills = player.entrySkills;
   const years = [];
+  let position;
   for (let age = player.entryAge; ; age++) {
-    const season = playSeason(player, skills, age);
+    position = positionOf(player.group, skills, age, position);
+    const season = playSeason(player, skills, age, position);
     years.push({ ...season, skills });
     if (retires(skills, season, age, years.length)) break;
     skills = nextSkills(player, skills, age);
@@ -64,6 +66,7 @@ function createRookie() {
   } while (battingValue(player.entrySkills) < DRAFT_LINE - Math.max(0, 24 - entryAge) * 1.5 && !specialtyOf(player.entrySkills));
   player.route = route.label;
   player.bats = pickWeighted(BAT_HANDS, ([, weight]) => weight)[0];
+  player.group = pickWeighted(Object.keys(GROUPS), (name) => GROUPS[name].weight);
   player.years = liveCareer(player);
   return player;
 }
@@ -106,6 +109,13 @@ const roleSummary = (years) => Object.entries(ROLES)
   .map(([label, n]) => `${label}${n}年`)
   .join('・');
 
+// 「遊撃8年・三塁4年」のような、1軍で守った場所ごとの年数（守った順）
+const positionSummary = (years) => {
+  const count = new Map();
+  for (const s of years) if (s.games > 0 && s.position) count.set(s.position, (count.get(s.position) || 0) + 1);
+  return [...count].map(([id, n]) => `${POSITIONS_005[id].label}${n}年`).join('・');
+};
+
 // 専門の役割を初めてつかんだ年の出来事
 const ROLE_EVENTS = { pinch: '代打の切り札に', defense: '守備固めに活路', runner: '代走のスペシャリストに' };
 
@@ -114,13 +124,14 @@ function makeRecord(player) {
   const best = bestYear(player.years);
   const { skills, ...stats } = best;
   return {
-    name: player.name, bats: player.bats, route: player.route, entryAge: player.entryAge,
+    name: player.name, group: player.group, bats: player.bats, route: player.route, entryAge: player.entryAge,
     retireAge: player.years[player.years.length - 1].age, seasons: player.years.length,
     base: player.base, skills, // 能力は最高シーズンの時点
     hits: sumOf(player.years, 'hits'), homeRuns: sumOf(player.years, 'homeRuns'),
     rbi: sumOf(player.years, 'rbi'), steals: sumOf(player.years, 'steals'),
     best: stats,
     roles: roleSummary(player.years),
+    positions: positionSummary(player.years),
   };
 }
 
@@ -134,11 +145,16 @@ function milestones(player) {
   const first = (list, key, ok, text) => {
     if (ok && !done.has(key)) { done.add(key); list.push(text); }
   };
-  let hits = 0, homeRuns = 0, mostHomers = 0;
+  let hits = 0, homeRuns = 0, mostHomers = 0, place;
   return player.years.map((s, i) => {
     const list = [];
     first(list, s.role, ROLE_EVENTS[s.role], ROLE_EVENTS[s.role]);
     first(list, 'debut', s.games > 0, '1軍デビュー');
+    // 1軍で守る場所が変わった年
+    if (s.games > 0 && s.position) {
+      if (place && place !== s.position) list.push(s.position === 'DH' ? '指名打者に専念' : `${POSITIONS_005[place].label}から${POSITIONS_005[s.position].label}へ`);
+      place = s.position;
+    }
     first(list, 'hit', s.hits > 0, 'プロ初安打');
     first(list, 'homer', s.homeRuns > 0, 'プロ初本塁打');
     first(list, 'regular', s.games >= 100, 'レギュラー定着（100試合出場）');
