@@ -70,6 +70,11 @@ function table(headers, rows) {
   const line = (cells, tag, className) => {
     const tr = element('tr', className);
     tr.append(...cells.map((cell) => {
+      if (cell?.node) {
+        const box = element(tag, cell.className);
+        box.append(cell.node);
+        return box;
+      }
       if (cell?.span) {
         const wide = element(tag, cell.className, cell.text);
         wide.colSpan = cell.span;
@@ -110,16 +115,28 @@ function tinted(key, value, text) {
   return element('span', tier < 0 ? '' : `tier-${tier + 1}`, String(text));
 }
 
+// 広い画面でだけ、成績の右にその年の能力を並べる（見出しは短くする）
+const SKILL_SHORT = { meet: 'ミ', power: 'パ', eye: '眼', run: '走', field: '守', arm: '肩' };
+const edge = (i) => (i ? 'wide-only' : 'wide-only first');
+const skillHeads = SKILL_KEYS.map((key, i) => ({ node: element('abbr', '', SKILL_SHORT[key]), className: edge(i) }));
+const skillCells = (skills) => SKILL_KEYS.map((key, i) => {
+  const rank = rankOf(skills[key]);
+  return { node: element('b', `rank-${rank}`, rank), className: edge(i) };
+});
+
 // 年度別成績。最高の年は、行の頭に ☆ を付ける
 function yearTable(years) {
   const best = years.length ? bestYear(years) : null;
+  // 見出しは表ごとに作り直す（同じ部品は1か所にしか置けないため）
+  const heads = skillHeads.map((h) => ({ ...h, node: h.node.cloneNode(true) }));
   return table(
-    ['年', '齢', '位', '役', '試', '打率', '本', '点', '盗', '出塁'],
+    ['年', '齢', '位', '役', '試', '打率', '本', '点', '盗', '出塁', ...heads],
     years.map((s, i) => ({
-      cells: s.role === 'injured' ? [i + 1, s.age, { span: 8, className: 'injured', text: 'ケガで全休' }]
-        : [`${s === best && s.role !== 'injured' ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
-        ...(s.games ? [s.games, tinted('average', s.average, rate(s.average)), tinted('homeRuns', s.homeRuns, s.homeRuns), tinted('rbi', s.rbi, s.rbi),
-          tinted('steals', s.steals, s.steals), tinted('onBase', s.onBase, rate(s.onBase))] : [0, '−', '−', '−', '−', '−'])],
+      cells: [...(s.role === 'injured' ? [i + 1, s.age, { span: 8, className: 'injured', text: 'ケガで全休' }]
+        : [`${s === best ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
+          ...(s.games ? [s.games, tinted('average', s.average, rate(s.average)), tinted('homeRuns', s.homeRuns, s.homeRuns), tinted('rbi', s.rbi, s.rbi),
+            tinted('steals', s.steals, s.steals), tinted('onBase', s.onBase, rate(s.onBase))] : [0, '−', '−', '−', '−', '−'])]),
+      ...skillCells(s.skills)],
     })),
   );
 }
@@ -240,7 +257,7 @@ function renderCareer() {
     latest.append(buttons);
   }
   box.append(latest);
-  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。ケガで全休した年は成績がありません。☆は最高の年。数字の色は、高い順に金・オレンジ・水色'));
+  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。ケガで全休した年は成績がありません。広い画面では、右側にその年の能力（ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備、肩）が出ます。☆は最高の年。数字の色は、高い順に金・オレンジ・水色'));
 
   const longest = Math.max(...game.players.map(totalYears));
   if (retired && game.shown >= longest) box.append(...answerElements(player));

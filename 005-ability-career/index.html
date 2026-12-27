@@ -43,6 +43,14 @@
     tr.best td { color: #ffd700; }
     td.injured { color: #ff7b72; text-align: center; }
     .tier-1 { color: #ffd700; } .tier-2 { color: #ff9933; } .tier-3 { color: #6ecbff; }
+    .wide-only { display: none; }
+    abbr { text-decoration: none; }
+    /* PC などの広い画面：横幅を広げて、年ごとの能力も並べる */
+    @media (min-width: 900px) {
+      main { max-width: 52rem; }
+      th.wide-only, td.wide-only { display: table-cell; text-align: center; }
+      th.first, td.first { border-left: 1px solid #666; }
+    }
     #clear-records { display: block; margin: 0.6rem auto 0; color: #ff7b72; }
     #clear-records[hidden] { display: none; }
     #restart { display: block; margin: 2rem auto 0; color: #aaa; }
@@ -51,7 +59,7 @@
 </head>
 <body>
   <main>
-    <p id="version">PR #45</p>
+    <p id="version">PR #46</p>
     <p id="number">No.005</p>
     <h1>能力値と野球人生</h1>
     <p id="notice" class="note"></p>
@@ -63,14 +71,14 @@
     <a href="../">作品一覧へ戻る</a>
   </main>
   <!-- 乱数と名前は 002 の部品を使う。002 の JS を変えたら ?v= も上げる -->
-  <script src="../002-player-generator/names-data.js?v=45"></script>
-  <script src="../002-player-generator/generator.js?v=45"></script>
-  <script src="abilities.js?v=45"></script>
-  <script src="positions.js?v=45"></script>
-  <script src="season.js?v=45"></script>
-  <script src="injury.js?v=45"></script>
-  <script src="career.js?v=45"></script>
-  <script src="story.js?v=45"></script>
-  <script src="app.js?v=45"></script>
+  <script src="../002-player-generator/names-data.js?v=46"></script>
+  <script src="../002-player-generator/generator.js?v=46"></script>
+  <script src="abilities.js?v=46"></script>
+  <script src="positions.js?v=46"></script>
+  <script src="season.js?v=46"></script>
+  <script src="injury.js?v=46"></script>
+  <script src="career.js?v=46"></script>
+  <script src="story.js?v=46"></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>
