@@ -99,13 +99,17 @@ const yearsSeen = (player) => player.years.slice(0, game.shown);
 const isRetired = (player) => game.shown >= totalYears(player);
 const hero = () => game.players[game.hero];
 
-// カードに出す能力。引退した選手は、衰えた最後の年ではなく、最高の年の能力を出す
+// カードに出す能力。引退した選手は、引退した年の能力を主に出し（▲▼は最高の年との比較）、最高の年の能力を下に控えめに添える
 function cardFor(player, before) {
   const years = yearsSeen(player);
   if (!years.length) return abilityCard(player.base, player.entrySkills);
   if (!isRetired(player)) return abilityCard(player.base, years[years.length - 1].skills, before);
   const best = bestYear(player.years);
-  return abilityCard(player.base, best.skills, null, `能力（最高の年：${best.age}歳）`);
+  const last = years[years.length - 1];
+  if (best === last) return abilityCard(player.base, last.skills, null, `引退した年の能力（${last.age}歳・最高の年）`);
+  const peak = grades(`参考：最高の年の能力（${best.age}歳）`, SKILL_KEYS, SKILL_LABELS, best.skills);
+  peak.classList.add('past');
+  return [...abilityCard(player.base, last.skills, best.skills, `引退した年の能力（${last.age}歳）　▲▼は最高の年との比較`), peak];
 }
 
 // 成績の色分け。[金, オレンジ, 水色] の下限。打率と出塁率は、表示する3桁に丸めて比べる
