@@ -37,7 +37,7 @@ li.placeholder { list-style: none; border: 2px dashed #777; border-radius: 0.5re
 .name { font-weight: bold; }
 .meta { margin-left: 0.4rem; font-size: 0.72rem; color: #aaa; }
 .stats { font-size: 0.8rem; font-variant-numeric: tabular-nums; margin-top: 0.15rem; }
-.grades { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.4rem; margin-top: 0.25rem; font-size: 0.72rem; }
+.grades { display: flex; align-items: baseline; gap: 0.35rem; white-space: nowrap; margin-top: 0.25rem; font-size: 0.72rem; }
 .grades-title { color: #777; }
 .grade { white-space: nowrap; }
 .label { color: #bbb; margin-right: 0.1rem; }
@@ -76,3 +76,5 @@ th, td { border-bottom: 1px solid #333; padding: 0.22rem 0.12rem; }
 .fill.first { background: #ffd700; }
 #restart { display: block; margin: 2rem auto 0; color: #aaa; }
 a { color: #aaa; display: block; text-align: center; margin-top: 1rem; font-size: 0.85rem; }
+/* 320px でも、▲▼が付いた能力が1行に収まるように詰める */
+@media (max-width: 340px) { .grades { gap: 0.2rem; font-size: 0.66rem; } .grades small { margin-left: 0; font-size: 0.55rem; } }

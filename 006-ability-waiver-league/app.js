@@ -92,7 +92,7 @@ function playerCard(player, heading) {
   if (player.injured) title.append(badge('全休', 'out'));
   if (player.joined === career.year - 1) title.append(badge('新加入', 'new'));
   if (player.comeback) title.append(badge('復帰', 'new'));
-  box.append(title, statsLine(player), ...abilityRows(player, player.previous), historyElement(player));
+  box.append(title, statsLine(player), skillRow(player, player.previous), historyElement(player));
   return box;
 }
 
@@ -150,7 +150,7 @@ function renderPreseason() {
   box.append(
     element('h2', '', `${career.year}年目の打順を決める`),
     injuryNews(starters),
-    element('p', 'note', '≡ をドラッグ、↑↓、または2人を順にタップで入れ替え。能力の▲▼は、去年からランクが変わった項目です。新加入が控えにいるときは、控えの「交代して先発に」か「おすすめの打順」で先発にできます'),
+    element('p', 'note', '≡ をドラッグ、↑↓、または2人を順にタップで入れ替え。ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備。▲▼は、去年からランクが変わった項目です。新加入が控えにいるときは、控えの「交代して先発に」か「おすすめの打順」で先発にできます'),
     list,
     start,
     element('h2', '', `控え（${bench.length}人）`),

@@ -22,6 +22,7 @@ const BASE_RANKS = [[73, 'A'], [58, 'B'], [43, 'C'], [28, 'D'], [0, 'E']];
 const baseRankOf = (value) => BASE_RANKS.find(([min]) => Math.round(value) >= min)?.[1] || 'E';
 const SKILL_LABELS = Object.fromEntries(SKILL_KEYS.map((key) => [key, SKILLS[key].label]));
 const SKILL_SHORT = { meet: 'ミ', power: 'パ', eye: '眼', run: '走', field: '守', arm: '肩' };
+const BASE_SHORT = { speed: 'スピ', power: 'パワ', sense: 'セン', physical: 'フィジ', mental: 'メン' };
 
 const rankElement = (rank, tag = 'b') => element(tag, `rank rank-${rank}`, rank);
 
@@ -42,9 +43,11 @@ function grades(title, keys, labels, values, before, toRank) {
   return box;
 }
 
-const abilityRows = (player, before) => [
-  grades('素質', BASE_KEYS, BASE_LABELS, player.base, null, baseRankOf),
-  grades('能力', SKILL_KEYS, SKILL_LABELS, player.skills, before, rankOf),
+// 打順の画面は能力だけ。候補を比べる画面は、素質も出す
+const skillRow = (player, before) => grades('能力', SKILL_KEYS, SKILL_SHORT, player.skills, before, rankOf);
+const abilityRows = (player) => [
+  grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
+  skillRow(player),
 ];
 
 const badge = (text, className) => element('span', `badge ${className}`, text);
