@@ -68,7 +68,12 @@ function table(headers, rows) {
   const el = element('table');
   const line = (cells, tag, className) => {
     const tr = element('tr', className);
-    tr.append(...cells.map((cell) => element(tag, '', String(cell))));
+    tr.append(...cells.map((cell) => {
+      if (!(cell instanceof Node)) return element(tag, '', String(cell));
+      const box = element(tag);
+      box.append(cell);
+      return box;
+    }));
     return tr;
   };
   el.append(line(headers, 'th'), ...rows.map((row) => line(row.cells, 'td', row.className)));
@@ -92,20 +97,22 @@ function cardFor(player, before) {
   return abilityCard(player.base, best.skills, null, `能力（最高の年：${best.age}歳）`);
 }
 
-// 年度別成績。classmates を渡すと、同期内順位の列を付ける
-function yearTable(player, years, ranked) {
+// 成績の色分け。[金, オレンジ, 水色] の下限。打率と出塁率は、表示する3桁に丸めて比べる
+const TIERS = { average: [0.3, 0.28, 0.26], homeRuns: [30, 20, 10], rbi: [100, 80, 60], steals: [30, 20, 10], onBase: [0.4, 0.36, 0.33] };
+function tinted(key, value, text) {
+  const tier = TIERS[key].findIndex((min) => Math.round(value * 1000) >= Math.round(min * 1000));
+  return element('span', tier < 0 ? '' : `tier-${tier + 1}`, String(text));
+}
+
+// 年度別成績。最高の年は、行の頭に ☆ を付ける
+function yearTable(years) {
   const best = years.length ? bestYear(years) : null;
-  const rankText = (i, key) => {
-    const r = classRank(game.players, player, i + 1, key);
-    return r ? `${r.rank}/${r.of}` : '−';
-  };
   return table(
-    ['年', '齢', '位', '役', '試', '打率', '本', '点', '盗', '出塁', ...(ranked ? ['率順', '本順'] : [])],
+    ['年', '齢', '位', '役', '試', '打率', '本', '点', '盗', '出塁'],
     years.map((s, i) => ({
-      className: s === best ? 'best' : '',
-      cells: [i + 1, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
-        ...(s.games ? [s.games, rate(s.average), s.homeRuns, s.rbi, s.steals, rate(s.onBase)] : [0, '−', '−', '−', '−', '−']),
-        ...(ranked ? [rankText(i, 'average'), rankText(i, 'homeRuns')] : [])],
+      cells: [`${s === best ? '☆' : ''}${i + 1}`, s.age, POSITIONS_005[s.position]?.short || '−', ROLES[s.role]?.short || '−',
+        ...(s.games ? [s.games, tinted('average', s.average, rate(s.average)), tinted('homeRuns', s.homeRuns, s.homeRuns), tinted('rbi', s.rbi, s.rbi),
+          tinted('steals', s.steals, s.steals), tinted('onBase', s.onBase, rate(s.onBase))] : [0, '−', '−', '−', '−', '−'])],
     })),
   );
 }
@@ -123,7 +130,7 @@ function classmate(player) {
   box.append(title, ...cardFor(player));
   if (now) {
     const more = element('details');
-    more.append(element('summary', 'note', '年度別成績を見る'), yearTable(player, years, false));
+    more.append(element('summary', 'note', '年度別成績を見る'), yearTable(years));
     box.append(element('p', 'note', totalsText(years)), more);
   }
   return box;
@@ -195,7 +202,7 @@ function renderCareer() {
     element('h2', 'name', player.name),
     element('p', 'note', `${profile(player)}　／　${!now ? '開幕前' : retired ? `${totalYears(player)}年目、${now.age}歳で引退` : `${game.shown}年目（${now.age}歳）まで終了`}`),
   );
-  if (now) latest.append(yearTable(player, years, true), element('p', 'note center', totalsText(years)));
+  if (now) latest.append(yearTable(years), element('p', 'note center', totalsText(years)));
 
   const card = element('div', 'player hero');
   card.append(...cardFor(player, years.length > 1 ? years[years.length - 2].skills : null));
@@ -222,7 +229,7 @@ function renderCareer() {
     latest.append(buttons);
   }
   box.append(latest);
-  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。率順・本順は、その年の現役の同期の中の順位。黄色は最高の年'));
+  if (now) box.append(element('p', 'note', '位は守備位置（DH＝指名打者）。役は、主＝レギュラー、打＝代打、守＝守備固め、走＝代走、控＝控え、2軍＝1軍出場なし。☆は最高の年。数字の色は、高い順に金・オレンジ・水色'));
 
   const longest = Math.max(...game.players.map(totalYears));
   if (retired && game.shown >= longest) box.append(...answerElements(player));
