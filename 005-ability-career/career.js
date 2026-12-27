@@ -83,16 +83,6 @@ function createGroup() {
   return players;
 }
 
-// year 年目（1始まり）の、同期内の順位。現役で打席のあった選手の中で数える
-function classRank(players, player, year, key) {
-  const active = players.map((p) => p.years[year - 1]).filter((s) => s && s.atBats > 0);
-  const own = player.years[year - 1];
-  if (!own || !own.atBats) return null;
-  // 打率は、打数が少ない選手を順位の下に置く
-  const value = (s) => (key === 'average' && s.atBats < 100 ? s.average - 1 : s[key]);
-  return { rank: 1 + active.filter((s) => value(s) > value(own)).length, of: active.length };
-}
-
 const sumOf = (years, key) => years.reduce((sum, s) => sum + s[key], 0);
 // 1軍に出た年の中から選ぶ。一度も出ていなければ、力がいちばんあった年
 const bestYear = (years) => {
