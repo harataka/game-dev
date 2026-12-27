@@ -30,10 +30,13 @@ const ROLES = {
   injured: { label: 'ケガで全休', short: '傷' },
 };
 
-// その能力で務まる専門の役割（なければ undefined）。複数あれば、線を大きく超えるもの
-const specialtyOf = (skills) => ['pinch', 'defense', 'runner']
+// その能力で務まる専門の役割（線を大きく超える順）
+const specialtiesOf = (skills) => ['pinch', 'defense', 'runner']
   .filter((id) => ROLES[id].score(skills) >= ROLES[id].need)
-  .sort((a, b) => (ROLES[b].score(skills) - ROLES[b].need) - (ROLES[a].score(skills) - ROLES[a].need))[0];
+  .sort((a, b) => (ROLES[b].score(skills) - ROLES[b].need) - (ROLES[a].score(skills) - ROLES[a].need));
+
+// いちばん得意な専門の役割（なければ undefined）
+const specialtyOf = (skills) => specialtiesOf(skills)[0];
 
 // value は、守備位置の分を差し引いた打撃の総合力
 function roleOf(skills, value) {
@@ -45,7 +48,8 @@ function roleOf(skills, value) {
 // 安打以外の四球の割合、打率、本塁打と盗塁（550打席あたり）の、能力から決まる中心の値
 const expected = (skills) => ({
   walk: 0.035 + 0.0012 * skills.eye,
-  average: 0.135 + 0.0016 * skills.meet + 0.00025 * skills.eye,
+  // 打率は、足が速いほど内野安打のぶん少し上がる（走力50が基準）
+  average: 0.135 + 0.0016 * skills.meet + 0.00025 * skills.eye + 0.0002 * (skills.run - 50),
   homeRuns: 42 * (skills.power / 99) ** 2.4,
   steals: 48 * (skills.run / 99) ** 3,
 });
@@ -95,7 +99,10 @@ function playSeason(player, skills, age, position) {
     average: atBats ? hits / atBats : 0,
     onBase: plateAppearances ? (hits + walks) / plateAppearances : 0,
   };
-  return role === 'regular' ? benchForSlump(season) : season;
+  const result = role === 'regular' ? benchForSlump(season) : season;
+  // レギュラー級でも出番が足りない年は、一芸があれば、控えではなく専門の役割として数える（成績は変えない）
+  if (result.role === 'bench') result.role = specialtyOf(skills) || 'bench';
+  return result;
 }
 
 // 不振の年は、出場も成績の数も減らす（打率と出塁率は変えない）

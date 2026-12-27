@@ -35,9 +35,10 @@ function retires(skills, season, age, year) {
   if (age >= LAST_AGE) return true;
   if (year < MIN_YEARS) return false;
   if (isGoodYear(season) && !(age >= GOOD_YEAR.veteranAge && Math.random() < GOOD_YEAR.veteranQuit)) return false;
-  // 打撃の線に届かなくても、一芸があれば、起用される年齢のうちは残る
-  const special = specialtyOf(skills);
-  if (special && age + normalRandom(0, 1.5) <= ROLES[special].until) return false;
+  // 打撃の線に届かなくても、一芸があれば、起用される年齢のうちは残る。
+  // 一芸が複数あれば、いちばん長く起用される役割の年齢を使う（守備固めが不要でも、代走で残るなど）
+  const until = Math.max(0, ...specialtiesOf(skills).map((id) => ROLES[id].until));
+  if (until && age + normalRandom(0, 1.5) <= until) return false;
   const form = season.atBats >= 100 ? (season.average - expected(skills).average) * 100 : 0;
   return battingValue(skills) - offsetOf(season.position) + form + normalRandom(0, RETIRE_NOISE) < lineAt(age);
 }
