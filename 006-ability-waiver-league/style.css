@@ -100,3 +100,5 @@ tr.out td { color: #ff7b72; }
 .career-table th, .career-table td { text-align: right; }
 .career-table.skills th, .career-table.skills td { text-align: center; }
 .career-table tr.total td { border-top: 1px solid #777; font-weight: bold; }
+.check { display: inline-flex; align-items: center; margin-left: 0.8rem; font-size: 0.8rem; color: #ddd; padding: 0.35rem 0; }
+.check input { width: 1.1rem; height: 1.1rem; margin: 0 0.2rem 0 0; }
