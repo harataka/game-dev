@@ -51,3 +51,15 @@ function scoutComment(player) {
   else if (base.physical >= 73) lines.push('体が丈夫で、長く働けそうだ');
   return `${lines.join('。')}。`;
 }
+
+// スカウトの☆評価（0.5刻み）。今の力に若さと素質の見込みを足した「見立て」で、外れることもある。選手ごとに固定
+const STARS = { base: 25, perStar: 8, misread: 4, upside: 1.2, youngUntil: 26, oldFrom: 32, oldCost: 1.5 };
+function scoutStars(player) {
+  const { base, age } = player;
+  const talent = (base.sense + base.power + base.speed) / 150;
+  const value = ratingOf(player)
+    + Math.max(0, STARS.youngUntil - age) * STARS.upside * talent
+    - Math.max(0, age - STARS.oldFrom) * STARS.oldCost
+    + misread(`scout|${player.id}|${player.name}`) * STARS.misread;
+  return clamp(Math.round(((value - STARS.base) / STARS.perStar) * 2) / 2, { min: 0.5, max: 5 });
+}

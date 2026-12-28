@@ -2,11 +2,12 @@
 const STORAGE_KEY = '006-career-v1';
 let career;
 let positionFilter = '全';
-let sortKey = '若い順';
+let sortKey = '星が多い順→若い順';
 let chosen = null; // 開いている候補の id
 
 // 並びは、1項目ずつ。合計の点数は作らない
 const SORTS = {
+  '星が多い順→若い順': (a, b) => scoutStars(b) - scoutStars(a) || a.age - b.age,
   若い順: (a, b) => a.age - b.age,
   ...Object.fromEntries(SKILL_KEYS.map((key) => [SKILL_LABELS[key], (a, b) => b.skills[key] - a.skills[key]])),
   ...Object.fromEntries(BASE_KEYS.map((key) => [`素質:${BASE_LABELS[key]}`, (a, b) => b.base[key] - a.base[key]])),
@@ -229,7 +230,7 @@ function compareTable(player) {
 
 function candidateCard(player) {
   const box = element('div', 'player candidate');
-  box.append(titleRow(player, player.name), ...abilityRows(player), element('div', 'comment', scoutComment(player)));
+  box.append(titleRow(player, player.name), starsElement(scoutStars(player)), ...abilityRows(player), element('div', 'comment', scoutComment(player)));
   if (player.id === chosen) {
     box.classList.add('selected');
     box.append(compareTable(player));

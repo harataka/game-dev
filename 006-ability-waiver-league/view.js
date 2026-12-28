@@ -24,6 +24,18 @@ const SKILL_LABELS = Object.fromEntries(SKILL_KEYS.map((key) => [key, SKILLS[key
 const SKILL_SHORT = { meet: 'ミ', power: 'パ', eye: '眼', run: '走', field: '守', arm: '肩' };
 const BASE_SHORT = { speed: 'スピ', power: 'パワ', sense: 'セン', physical: 'フィジ', mental: 'メン' };
 
+// ☆5つのうち stars 分を塗る（半分の星も出す）
+function starsElement(stars) {
+  const box = element('span', 'stars');
+  box.setAttribute('aria-label', `スカウト評価 5点中${stars}点`);
+  const fill = element('span', 'stars-fill', '★★★★★');
+  fill.style.width = `${(stars / 5) * 100}%`;
+  const bar = element('span', 'stars-bar', '☆☆☆☆☆');
+  bar.append(fill);
+  box.append(element('span', 'grades-title', 'スカウト評価'), bar, element('span', 'stars-value', stars.toFixed(1)));
+  return box;
+}
+
 const rankElement = (rank, tag = 'b') => element(tag, `rank rank-${rank}`, rank);
 
 // 能力をランクで並べる。before があれば、ランクが変わった項目に ▲▼ を付ける
