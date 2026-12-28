@@ -136,6 +136,7 @@ function showPlayer(player) {
   const close = () => overlay.remove();
   const log = player.log || [];
   dialog.append(titleRow(player, player.name),
+    grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
     element('h3', '', '歴代成績'),
     log.length ? careerStatsTable(log) : element('p', 'note', 'まだ記録はありません'),
     element('h3', '', '歴代能力'),
