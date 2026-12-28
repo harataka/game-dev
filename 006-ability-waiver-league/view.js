@@ -81,12 +81,71 @@ function statsLine(player) {
   return element('div', 'stats', `去年 ${s.games}試 ${rate(averageOf(s))} ${s.homeRuns}本 ${s.rbi}点 ${s.steals}盗`);
 }
 
-function historyElement(player) {
-  const box = element('details', 'history');
-  const { games, hits, homeRuns } = player.totals;
-  box.append(element('summary', 'note', '経歴'), element('p', 'note', `通算 ${games}試合 ${hits}安打 ${homeRuns}本塁打`),
-    ...player.moves.map((text) => element('p', 'note', text)));
-  return box;
+// 1人の歴代成績の表。ケガで全休の年は、その旨だけ出す
+function careerStatsTable(log) {
+  const table = element('table', 'career-table');
+  const line = (cells, className, tag = 'td') => {
+    const tr = element('tr', className);
+    tr.append(...cells.map((text) => element(tag, '', text)));
+    return tr;
+  };
+  table.append(line(['年', '齢', '試', '打率', '本', '点', '盗'], '', 'th'));
+  for (const s of log) {
+    if (s.injured) {
+      const tr = line([s.year, s.age], 'out');
+      const cell = element('td', '', 'ケガで全休');
+      cell.colSpan = 5;
+      tr.append(cell);
+      table.append(tr);
+    } else table.append(line([s.year, s.age, s.games, s.atBats ? rate(averageOf(s)) : '−', s.homeRuns, s.rbi, s.steals]));
+  }
+  const sum = (key) => log.reduce((total, s) => total + s[key], 0);
+  const totals = { atBats: sum('atBats'), hits: sum('hits') };
+  table.append(line(['計', '', sum('games'), totals.atBats ? rate(averageOf(totals)) : '−', sum('homeRuns'), sum('rbi'), sum('steals')], 'total'));
+  return table;
+}
+
+// 歴代能力の表。最後の行は、今の能力
+function careerSkillsTable(player) {
+  const table = element('table', 'career-table skills');
+  const head = element('tr');
+  head.append(...['年', '齢', ...SKILL_KEYS.map((key) => SKILL_SHORT[key])].map((text) => element('th', '', text)));
+  table.append(head);
+  const rows = (player.log || []).filter((s) => s.skills)
+    .map((s) => ({ year: s.year, age: s.age, values: s.skills }));
+  rows.push({ year: '今', age: player.age, values: SKILL_KEYS.map((key) => player.skills[key]) });
+  for (const { year, age, values } of rows) {
+    const tr = element('tr', year === '今' ? 'total' : '');
+    tr.append(element('td', '', year), element('td', '', age), ...values.map((value) => {
+      const td = element('td');
+      td.append(rankElement(rankOf(value)));
+      return td;
+    }));
+    table.append(tr);
+  }
+  return table;
+}
+
+// 選手の行をタップすると開く画面
+function showPlayer(player) {
+  document.querySelector('.overlay')?.remove();
+  const overlay = element('div', 'overlay');
+  const dialog = element('div', 'dialog player-dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', `${player.name}の成績と能力`);
+  const close = () => overlay.remove();
+  const log = player.log || [];
+  dialog.append(titleRow(player, player.name),
+    element('h3', '', '歴代成績'),
+    log.length ? careerStatsTable(log) : element('p', 'note', 'まだ記録はありません'),
+    element('h3', '', '歴代能力'),
+    careerSkillsTable(player),
+    element('h3', '', '経歴'),
+    ...player.moves.map((text) => element('p', 'note', text)),
+    button('閉じる', 'primary', close));
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+  overlay.append(dialog);
+  document.body.append(overlay);
 }
 
 // 自チームの1年分の個人成績。打席の多い順で、ケガで全休の選手は一番下
@@ -185,6 +244,7 @@ function rosterTable(career) {
         td.append(rankElement(rankOf(player.skills[key])));
         return td;
       }));
+    tr.addEventListener('click', () => showPlayer(player));
     table.append(tr);
   }
   return table;

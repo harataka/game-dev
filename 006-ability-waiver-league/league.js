@@ -188,9 +188,31 @@ function playLeague(teams, random = Math.random) {
 
 const averageOf = (stats) => (stats.atBats ? stats.hits / stats.atBats : 0);
 
+// 保存が大きくならないように、能力は SKILL_KEYS の順の整数の配列にする
+function logEntry(year, age, stats, injured, skills) {
+  const { games, atBats, hits, homeRuns, rbi, steals } = stats;
+  return { year, age, games, atBats, hits, homeRuns, rbi, steals,
+    injured: injured || undefined, skills: skills && SKILL_KEYS.map((key) => Math.round(skills[key])) };
+}
+
+// 記録を残す前の保存データは、自チームの個人成績から分かる年の分だけ引き継ぐ（能力は残っていない）
+function backfillLogs(career) {
+  for (const player of career.teams[OWN].players) {
+    if (player.log) continue;
+    // 補強の途中は、年度はそのままで年齢だけ1つ進んでいる
+    const aged = career.market && !player.retiring ? 1 : 0;
+    player.log = career.history.flatMap((record) => {
+      const row = (record.own || []).find((r) => r.name === player.name);
+      return row ? [logEntry(record.year, player.age - aged - (career.year - record.year), row, row.injured)] : [];
+    });
+  }
+}
+
 // シーズン後の1人分。引退するか、1歳年を取って能力が変わる
-function closeYear(player) {
+function closeYear(player, year) {
   const stats = player.stats;
+  // 年ごとの記録（成績と、その年の能力）。歴代の表に使う
+  (player.log = player.log || []).push(logEntry(year, player.age, stats, player.injured, player.skills));
   player.years++;
   for (const key of ['games', 'hits', 'homeRuns']) player.totals[key] += stats[key];
   const season = { ...stats, average: averageOf(stats), position: POSITION_IDS[player.field || DEFAULT_FIELD[player.position]] };
@@ -215,7 +237,7 @@ function runSeason(career) {
   const own = career.teams[OWN].players.map(({ name, position, field, injured, stats }) => ({ name, position: field || position, injured, ...stats }));
   career.history.push({ year: career.year, wins, losses, rank, champion: career.teams[standings[0].id].name, standings, own });
   dullScouts(career.teams, standings);
-  career.teams.forEach((team) => team.players.forEach(closeYear));
+  career.teams.forEach((team) => team.players.forEach((p) => closeYear(p, career.year)));
   career.released = [];
   career.lastMoves = [];
   openMarket(career, 'waiver', createRookiePool(career), standings);
@@ -352,6 +374,7 @@ function upgrade(career) {
 function deserialize(text) {
   const { usedNames, ...career } = JSON.parse(text);
   if (career.version === 1) upgrade(career);
+  backfillLogs(career);
   // 別々に保存された同じ選手は、1つにまとめる（トライアウトの候補と放出の一覧）
   if (career.market?.kind === 'tryout') {
     const byId = new Map(career.market.pool.map((p) => [p.id, p]));

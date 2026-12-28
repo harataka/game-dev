@@ -94,3 +94,9 @@ tr.out td { color: #ff7b72; }
 .stars-bar { position: relative; display: inline-block; font-size: 0.95rem; color: #777; white-space: nowrap; }
 .stars-fill { position: absolute; left: 0; top: 0; overflow: hidden; color: #ffd700; }
 .stars-value { color: #ffd700; font-variant-numeric: tabular-nums; }
+.tappable, .roster-table tr + tr { cursor: pointer; }
+.player-dialog { max-height: 88vh; border-color: #ffd700; }
+.player-dialog h3 { font-size: 0.85rem; margin: 0.8rem 0 0.2rem; color: #ffd700; }
+.career-table th, .career-table td { text-align: right; }
+.career-table.skills th, .career-table.skills td { text-align: center; }
+.career-table tr.total td { border-top: 1px solid #777; font-weight: bold; }
