@@ -4,13 +4,18 @@ let career;
 let positionFilter = '全';
 let sortKey = '星が多い順→若い順';
 let chosen = null; // 開いている候補の id
+let highSchoolOnly = false; // ウェーバーの「高卒だけ」
 
-// 並びは、1項目ずつ。合計の点数は作らない
+// 並びの第一キー。能力と素質は画面のランクで比べ（内部の数値は使わない）、同じならスカウト評価の高い順
+const byStars = (a, b) => scoutStars(b) - scoutStars(a);
+const thenStars = (first) => (a, b) => first(a, b) || byStars(a, b) || a.age - b.age;
+const skillRank = (value) => 'GFEDCBAS'.indexOf(rankOf(value));
+const talentRank = (value) => 'EDCBA'.indexOf(baseRankOf(value));
 const SORTS = {
-  '星が多い順→若い順': (a, b) => scoutStars(b) - scoutStars(a) || a.age - b.age,
-  若い順: (a, b) => a.age - b.age,
-  ...Object.fromEntries(SKILL_KEYS.map((key) => [SKILL_LABELS[key], (a, b) => b.skills[key] - a.skills[key]])),
-  ...Object.fromEntries(BASE_KEYS.map((key) => [`素質:${BASE_LABELS[key]}`, (a, b) => b.base[key] - a.base[key]])),
+  '星が多い順→若い順': (a, b) => byStars(a, b) || a.age - b.age,
+  若い順: thenStars((a, b) => a.age - b.age),
+  ...Object.fromEntries(SKILL_KEYS.map((key) => [SKILL_LABELS[key], thenStars((a, b) => skillRank(b.skills[key]) - skillRank(a.skills[key]))])),
+  ...Object.fromEntries(BASE_KEYS.map((key) => [`素質:${BASE_LABELS[key]}`, thenStars((a, b) => talentRank(b.base[key]) - talentRank(a.base[key]))])),
 };
 
 function save() {
@@ -277,6 +282,7 @@ function renderMarket() {
   const taken = market.moves.filter((m) => m.team !== OWN).length;
   const candidates = candidatesFor(career, OWN)
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
+    .filter((p) => !(waiver && highSchoolOnly) || p.route === '高卒')
     .sort(SORTS[sortKey]);
   const got = career.lastMoves.map((m) => `${m.out} → ${m.in}（${m.position}・${m.kind}）`);
   const pass = element('div', 'actions');
@@ -317,7 +323,21 @@ function renderMarket() {
     render();
   });
   sort.append(select);
-  box.append(sort, element('p', 'note', `候補 ${candidates.length}人`), ...candidates.map(candidateCard));
+  box.append(sort);
+  if (waiver) {
+    const only = element('label', 'check');
+    const input = element('input');
+    input.type = 'checkbox';
+    input.checked = highSchoolOnly;
+    input.addEventListener('change', () => {
+      highSchoolOnly = input.checked;
+      chosen = null;
+      render();
+    });
+    only.append(input, ' 高卒だけ');
+    box.append(only);
+  }
+  box.append(element('p', 'note', `候補 ${candidates.length}人`), ...candidates.map(candidateCard));
 }
 
 // ===== 全体 =====
