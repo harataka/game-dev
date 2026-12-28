@@ -52,7 +52,8 @@ const abilityRows = (player) => [
 
 const badge = (text, className) => element('span', `badge ${className}`, text);
 const posLabel = (position) => (position === '指' ? 'DH' : position);
-const profileText = (p) => `${posLabel(p.position)}・${p.age}歳・${p.route}`;
+const GROUP_SHORT = { 捕手: '捕', 内野手: '内', 外野手: '外' };
+const profileText = (p) => `${p.position}・${p.age}歳・${p.route}`;
 
 function titleRow(player, heading) {
   const row = element('div', 'title');
@@ -74,6 +75,30 @@ function historyElement(player) {
   box.append(element('summary', 'note', '経歴'), element('p', 'note', `通算 ${games}試合 ${hits}安打 ${homeRuns}本塁打`),
     ...player.moves.map((text) => element('p', 'note', text)));
   return box;
+}
+
+// 自チームの1年分の個人成績。打席の多い順で、ケガで全休の選手は一番下
+function ownStatsTable(rows) {
+  const table = element('table', 'own-stats');
+  const line = (cells, className, tag = 'td') => {
+    const tr = element('tr', className);
+    tr.append(...cells.map((text) => element(tag, '', text)));
+    return tr;
+  };
+  table.append(line(['守', '選手', '試', '打率', '本', '点', '盗'], '', 'th'));
+  const sorted = [...rows].sort((a, b) => Boolean(a.injured) - Boolean(b.injured) || b.plateAppearances - a.plateAppearances);
+  for (const s of sorted) {
+    if (s.injured) {
+      const tr = line([GROUP_SHORT[s.position] || posLabel(s.position), s.name], 'out');
+      const cell = element('td', '', 'ケガで全休');
+      cell.colSpan = 5;
+      tr.append(cell);
+      table.append(tr);
+    } else {
+      table.append(line([GROUP_SHORT[s.position] || posLabel(s.position), s.name, s.games, s.atBats ? rate(averageOf(s)) : '−', s.homeRuns, s.rbi, s.steals]));
+    }
+  }
+  return table;
 }
 
 // rows は順位順の成績。全36チーム、または上位5・下位5・自チームの要約
@@ -119,7 +144,7 @@ function teamsElement(career, title, moves, order) {
       const row = element('div', 'team');
       row.append(element('div', '', team.name), characterElement(team));
       for (const m of moves.filter((move) => move.team === id)) {
-        row.append(element('div', 'note', `${m.kind} ${posLabel(m.position)} ${m.in}（${m.age}歳）← ${m.out}`));
+        row.append(element('div', 'note', `${m.kind} ${m.position} ${m.in}（${m.age}歳）← ${m.out}`));
       }
       details.append(row);
     }
@@ -134,21 +159,21 @@ function rosterTable(career) {
   head.append(...['守', '選手', '齢', ...SKILL_KEYS.map((k) => SKILL_SHORT[k])].map((t) => element('th', '', t)));
   table.append(head);
   const { players } = career.teams[OWN];
-  for (const position of POSITIONS) {
-    for (const player of players.filter((p) => p.position === position)) {
-      const tr = element('tr');
-      const name = element('td', '', player.name);
-      if (player.retiring) name.append(badge('引退', 'out'));
-      if (player.injured) name.append(badge('全休', 'out'));
-      if (player.joined === career.year) name.append(badge('新', 'new'));
-      tr.append(element('td', '', posLabel(position)), name, element('td', '', player.age),
-        ...SKILL_KEYS.map((key) => {
-          const td = element('td');
-          td.append(rankElement(rankOf(player.skills[key])));
-          return td;
-        }));
-      table.append(tr);
-    }
+  const inOrder = GROUP_NAMES.flatMap((group) => players.filter((p) => p.position === group));
+  // ケガで全休の選手は、下にまとめる
+  for (const player of inOrder.sort((a, b) => Boolean(a.injured) - Boolean(b.injured))) {
+    const tr = element('tr', player.injured ? 'out' : '');
+    const name = element('td', '', player.name);
+    if (player.retiring) name.append(badge('引退', 'out'));
+    if (player.injured) name.append(badge('全休', 'out'));
+    if (player.joined === career.year) name.append(badge('新', 'new'));
+    tr.append(element('td', '', GROUP_SHORT[player.position]), name, element('td', '', player.age),
+      ...SKILL_KEYS.map((key) => {
+        const td = element('td');
+        td.append(rankElement(rankOf(player.skills[key])));
+        return td;
+      }));
+    table.append(tr);
   }
   return table;
 }

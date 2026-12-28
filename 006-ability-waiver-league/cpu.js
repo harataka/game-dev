@@ -74,6 +74,11 @@ function chooseForCpu(team, pool, year, open) {
     const now = outAt.get(p.position);
     if (!now || value(p) < value(now)) outAt.set(p.position, p);
   }
+  // 守備の条件を満たせなくなる交換はしない
+  const safe = (p) => {
+    const after = team.players.map((mine) => (mine === outAt.get(p.position) ? p : mine));
+    return canField(after) || !canField(team.players);
+  };
   let candidates = pool.filter((p) => outAt.has(p.position));
   if (team.policy === 'weakness') {
     const weakest = maxBy([...outAt.values()], (p) => -value(p));
@@ -81,6 +86,10 @@ function chooseForCpu(team, pool, year, open) {
   }
   // 最高選手指名は、今の選手と比べずに一番を取る。ほかの方針は、上回るときだけ
   if (team.policy !== 'best') candidates = candidates.filter((p) => value(p) > value(outAt.get(p.position)));
-  const pick = maxBy(candidates, value);
+  let pick = maxBy(candidates, value);
+  while (pick && !safe(pick)) {
+    candidates = candidates.filter((p) => p !== pick);
+    pick = maxBy(candidates, value);
+  }
   return pick ? { pick, out: outAt.get(pick.position) } : null;
 }
