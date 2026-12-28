@@ -290,7 +290,7 @@ function renderMarket() {
   box.append(
     element('h2', '', `${waiver ? '補強1：ウェーバー（新人）' : '補強2：トライアウト（放出された選手）'}　${round}巡目／${market.rounds}巡`),
     order,
-    element('p', 'note', waiver ? '同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大4人です' : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
+    element('p', 'note', waiver ? `同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大${market.rounds}人です` : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
   );
   if (got.length) box.append(element('p', 'good', `今年の獲得：${got.join('、')}`));
   if (retiring.length) box.append(element('p', 'bad', `引退：${retiring.join('、')}（交換しなければ、補強の後に新人が自動で入ります）`));
