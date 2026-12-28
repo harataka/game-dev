@@ -1,17 +1,13 @@
 // リーグの選手。生成・成長・引退は 005 の部品をそのまま使う。画面には触れない
 // 002 の names-data.js、generator.js と、005 の abilities.js、positions.js、season.js、career.js、injury.js を先に読み込む
 
+const GROUP_NAMES = Object.keys(LEAGUE.roster);
+// 引退の判断で使う 005 の守備位置。出番がなかった選手は、分類ごとの標準の場所で数える
 const POSITION_IDS = { 捕: 'C', 一: '1B', 二: '2B', 三: '3B', 遊: 'SS', 左: 'LF', 中: 'CF', 右: 'RF', 指: 'DH' };
-// 新人9人に守備位置を配る順と、その位置に向いている度合い
-const POSITION_ORDER = ['遊', '中', '捕', '二', '右', '三', '左', '一'];
-const POSITION_APTITUDE = {
-  遊: (s) => defenseOf(s), 中: (s) => 0.6 * s.field + 0.4 * s.run, 捕: (s) => 0.5 * s.field + 0.5 * s.arm,
-  二: (s) => s.field, 右: (s) => s.arm, 三: (s) => 0.5 * s.field + 0.5 * s.arm, 左: (s) => s.field, 一: (s) => s.field,
-};
-const APTITUDE_NOISE = 8;
+const DEFAULT_FIELD = { 捕手: '捕', 内野手: '三', 外野手: '右' };
 
-// 名簿の中の力の目安。打撃の総合力に、守る位置なら守備を少し足す。画面には出さない
-const ratingOf = (p) => battingValue(p.skills) + (p.position === '指' ? 0 : 0.15 * (defenseOf(p.skills) - 50));
+// 名簿の中の力の目安。打撃の総合力に守備を少し足す。画面には出さない
+const ratingOf = (p) => battingValue(p.skills) + 0.15 * (defenseOf(p.skills) - 50);
 
 // 入団時の新人（005 の createRookie と同じ条件。生涯は先に作らない）
 function createAmateur() {
@@ -37,18 +33,8 @@ function register(career, player) {
   return player;
 }
 
-// 9人まとめて作り、向いている守備位置を重複なく配る
-function createNine(career) {
-  const free = Array.from({ length: 9 }, createAmateur);
-  const nine = POSITION_ORDER.map((position) => {
-    const scored = free.map((p) => ({ p, v: POSITION_APTITUDE[position](p.skills) + normalRandom(0, APTITUDE_NOISE) }));
-    const { p } = scored.reduce((a, b) => (b.v > a.v ? b : a));
-    free.splice(free.indexOf(p), 1);
-    return Object.assign(p, { position });
-  });
-  nine.push(Object.assign(free[0], { position: '指' }));
-  return nine.map((p) => register(career, p));
-}
+// 分類（捕手・内野手・外野手）を決めて1人作る
+const createNewcomer = (career, group) => register(career, Object.assign(createAmateur(), { position: group }));
 
 // 開幕時の現役選手は、新人を何年か進めて作る。戦力にならない年齢まで残った選手は作り直す
 const VETERAN_SLACK = 4;

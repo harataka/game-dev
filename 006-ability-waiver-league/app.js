@@ -25,7 +25,7 @@ function load() {
     const text = localStorage.getItem(STORAGE_KEY);
     if (!text) return null;
     const saved = deserialize(text);
-    return saved.version === 1 && saved.teams.length === LEAGUE.teams ? saved : null;
+    return saved.version === 2 && saved.teams.length === LEAGUE.teams ? saved : null;
   } catch (error) {
     return null; // 読めないときは新しく始める
   }
@@ -51,6 +51,7 @@ function renderResult() {
   const all = element('details');
   all.append(element('summary', '', `${last.year}年目の全順位`), standingsTable(career, last.standings, { full: true, tags: true }));
   box.append(all);
+  if (last.own) box.append(element('h2', '', `${last.year}年目の個人成績`), ownStatsTable(last.own));
   if (career.history.length > 1) box.append(pastStandings());
 }
 
@@ -61,7 +62,9 @@ function pastStandings() {
     const year = element('details', 'past-year');
     year.append(element('summary', '', `${record.year}年目（あなたは${record.rank}位・優勝 ${record.champion}）`));
     year.addEventListener('toggle', () => {
-      if (year.open && year.children.length === 1) year.append(standingsTable(career, record.standings, { full: true }));
+      if (!year.open || year.children.length > 1) return;
+      year.append(standingsTable(career, record.standings, { full: true }));
+      if (record.own) year.append(element('p', 'note', '個人成績'), ownStatsTable(record.own));
     });
     box.append(year);
   }
@@ -75,15 +78,39 @@ function injuryNews(starters) {
   const box = element('div', 'news');
   for (const p of career.teams[OWN].players) {
     if (p.injured) {
-      box.append(element('p', 'bad', `${p.name}（${posLabel(p.position)}）が${p.part}のケガで、今年は全休です`));
+      box.append(element('p', 'bad', `${p.name}（${p.position}）が${p.part}のケガで、今年は全休です`));
     } else if (p.comeback) {
       box.append(element('p', 'good', `${p.name}がケガから復帰。一回り大きくなりました（能力アップ）`));
     }
   }
-  if (box.children.length && starters.some(({ position, player }) => player.position !== position)) {
-    box.append(element('p', 'note', '同じ守備位置の控えがいない所は、ほかの控えが守ります'));
+  // 守備の条件に届かない選手が守っているときは知らせる
+  const short = starters.filter(({ position, player }) => !fits(player, position) || !meets(player, position));
+  if (short.length) {
+    box.append(element('p', 'bad', `守備の条件に届かない選手が守っています：${short.map((s) => `${posLabel(s.position)} ${s.player.name}`).join('、')}`));
   }
   return box;
+}
+
+// 開幕前に一度だけ、ケガと復帰をまとめて知らせる
+function showInjuryNews() {
+  const { players } = career.teams[OWN];
+  const injured = players.filter((p) => p.injured);
+  const back = players.filter((p) => p.comeback);
+  if (career.newsSeen === career.year || !(injured.length || back.length)) return;
+  const overlay = element('div', 'overlay');
+  const dialog = element('div', 'dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', 'ケガのお知らせ');
+  dialog.append(element('h2', '', `${career.year}年目開幕前のお知らせ`),
+    ...injured.map((p) => element('p', 'bad', `${p.name}（${p.position}）が${p.part}のケガで、今年は全休です`)),
+    ...back.map((p) => element('p', 'good', `${p.name}がケガから復帰し、能力が上がりました`)),
+    button('確認した', 'primary', () => {
+      career.newsSeen = career.year;
+      save();
+      overlay.remove();
+    }));
+  overlay.append(dialog);
+  document.body.append(overlay);
 }
 
 function playerCard(player, heading) {
@@ -101,43 +128,49 @@ function renderPreseason() {
   const starters = effectiveStarters(team);
   const box = byId('phase');
   const list = element('ol', 'lineup');
-  const setOrder = (order) => {
-    team.order = order;
+  const ids = starters.map((s) => s.player.id);
+  const setOrder = (lineup) => {
+    team.lineup = lineup;
     finishTurn();
   };
   list.append(...starters.map(({ position, player }, i) => {
     const card = element('li', 'player');
-    card.key = position;
+    card.key = player.id;
     const moves = element('div', 'moves');
     for (const [label, step, name] of [['↑', -1, '上へ'], ['↓', 1, '下へ']]) {
       const move = button(label, '', () => {
-        const order = [...team.order];
-        [order[i], order[i + step]] = [order[i + step], order[i]];
-        setOrder(order);
+        const next = [...ids];
+        [next[i], next[i + step]] = [next[i + step], next[i]];
+        setOrder(next);
       });
       move.disabled = i + step < 0 || i + step >= starters.length;
       move.setAttribute('aria-label', `${player.name}を${name}`);
       moves.append(move);
     }
-    const heading = player.position === position ? `${i + 1}. ${player.name}` : `${i + 1}. ${player.name}（${posLabel(position)}を代役）`;
-    card.append(element('span', 'handle', '≡'), playerCard(player, heading), moves);
+    card.append(element('span', 'handle', '≡'), playerCard(player, `${i + 1}. [${posLabel(position)}] ${player.name}`), moves);
     return card;
   }));
-  enableReorder(list, team.order, setOrder);
+  enableReorder(list, ids, setOrder);
 
-  const starting = new Set(starters.map((s) => s.player.id));
-  const bench = team.players.filter((p) => !starting.has(p.id)).map((player) => {
+  const starting = new Set(ids);
+  const reserves = team.players.filter((p) => !starting.has(p.id));
+  const benchCard = (player) => {
     const card = element('div', 'player');
     card.append(playerCard(player, player.name));
-    const rival = starters.find((s) => s.position === player.position);
-    if (!player.injured && rival) {
-      card.append(button(`${rival.player.name}と交代して先発にする`, 'small', () => {
-        team.starters[player.position] = player.id;
-        finishTurn();
-      }));
-    }
+    if (player.injured) return card;
+    const choices = starters.map((s, i) => ({ s, i, next: swappedLineup(team, s.player.id, player.id) })).filter((c) => c.next);
+    const select = element('select', 'swap');
+    select.append(new Option('先発にする（交代する選手を選ぶ）', ''),
+      ...choices.map(({ s, i }) => new Option(`${i + 1}番 ${posLabel(s.position)} ${s.player.name}と交代`, s.player.id)));
+    select.addEventListener('change', () => {
+      const choice = choices.find((c) => String(c.s.player.id) === select.value);
+      if (choice) setOrder(choice.next);
+    });
+    card.append(select);
     return card;
-  });
+  };
+  const bench = reserves.filter((p) => !p.injured).map(benchCard);
+  const injured = reserves.filter((p) => p.injured).map(benchCard);
 
   const start = element('div', 'actions');
   start.append(
@@ -150,12 +183,14 @@ function renderPreseason() {
   box.append(
     element('h2', '', `${career.year}年目の打順を決める`),
     injuryNews(starters),
-    element('p', 'note', '≡ をドラッグ、↑↓、または2人を順にタップで入れ替え。ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備。▲▼は、去年からランクが変わった項目です。新加入が控えにいるときは、控えの「交代して先発に」か「おすすめの打順」で先発にできます'),
+    element('p', 'note', '≡ をドラッグ、↑↓、または2人を順にタップで入れ替え。ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備。▲▼は、去年からランクが変わった項目です。守る場所は守備の力で決まります（遊撃は守備C以上、二塁と中堅はD以上）。控えも力の差に応じて試合に出ます'),
     list,
     start,
     element('h2', '', `控え（${bench.length}人）`),
     ...bench,
+    ...(injured.length ? [element('h2', '', `ケガで全休（${injured.length}人）`), ...injured] : []),
   );
+  showInjuryNews();
 }
 
 function playYear() {
@@ -171,24 +206,33 @@ function playYear() {
 
 // ===== ウェーバーとトライアウト =====
 
+// 同じ分類の今の選手を並べて、交換する相手を選ぶ
+function compareTable(player) {
+  const box = element('div', 'incumbent');
+  const team = career.teams[OWN];
+  for (const mine of openPlayers(career, OWN).filter((p) => p.position === player.position)) {
+    const row = element('div', 'compare-row');
+    const title = titleRow(mine, mine.name);
+    if (mine.retiring) title.append(badge('引退', 'out'));
+    if (mine.injured) title.append(badge('全休', 'out'));
+    row.append(title, statsLine(mine), skillRow(mine), button('この選手と交換', 'small', (event) => {
+      event.stopPropagation();
+      const after = mine.retiring ? `${mine.name}は引退します` : `${mine.name}は放出されます`;
+      const broken = canField(team.players) && !canField(team.players.map((p) => (p === mine ? player : p)));
+      const warning = broken ? '\n注意：交換すると、遊撃・二塁・中堅の守備の条件を満たせなくなります' : '';
+      if (confirm(`${player.name}を獲得しますか？\n${after}${warning}`)) makePick(player, mine);
+    }));
+    box.append(row);
+  }
+  return box;
+}
+
 function candidateCard(player) {
   const box = element('div', 'player candidate');
-  box.append(titleRow(player, player.name), ...abilityRows(player), element('div', 'comment', scoutComment(player, baseRankOf)));
+  box.append(titleRow(player, player.name), ...abilityRows(player), element('div', 'comment', scoutComment(player)));
   if (player.id === chosen) {
     box.classList.add('selected');
-    for (const mine of openPlayers(career, OWN).filter((p) => p.position === player.position)) {
-      const compare = element('div', 'incumbent');
-      const title = titleRow(mine, mine.name);
-      if (mine.retiring) title.append(badge('引退', 'out'));
-      if (mine.injured) title.append(badge('全休', 'out'));
-      compare.append(title, statsLine(mine), ...abilityRows(mine),
-        button(`${mine.name}と交換して獲得`, 'primary', (event) => {
-          event.stopPropagation();
-          const after = mine.retiring ? `${mine.name}は引退します` : `${mine.name}は放出されます`;
-          if (confirm(`${player.name}を獲得しますか？\n${after}`)) makePick(player, mine);
-        }));
-      box.append(compare);
-    }
+    box.append(compareTable(player));
   }
   box.addEventListener('click', (event) => {
     if (event.target.closest('button, details')) return;
@@ -215,7 +259,7 @@ function makePick(incoming, outgoing, all) {
 function chips(keys, current, onPick) {
   const box = element('div', 'chips');
   for (const key of keys) {
-    box.append(button(key === '全' ? key : posLabel(key), key === current ? 'on' : '', () => onPick(key)));
+    box.append(button(key, key === current ? 'on' : '', () => onPick(key)));
   }
   return box;
 }
@@ -229,7 +273,7 @@ function renderMarket() {
   const candidates = candidatesFor(career, OWN)
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
     .sort(SORTS[sortKey]);
-  const got = career.lastMoves.map((m) => `${posLabel(m.position)} ${m.out} → ${m.in}（${m.kind}）`);
+  const got = career.lastMoves.map((m) => `${m.out} → ${m.in}（${m.position}・${m.kind}）`);
   const pass = element('div', 'actions');
   pass.append(
     button('この回は見送る', '', () => makePick(null, null)),
@@ -245,7 +289,7 @@ function renderMarket() {
   box.append(
     element('h2', '', `${waiver ? '補強1：ウェーバー（新人）' : '補強2：トライアウト（放出された選手）'}　${round}巡目／${market.rounds}巡`),
     order,
-    element('p', 'note', waiver ? '同じ守備位置の選手と交換します。指名は最大4人です' : 'この年に各チームが放出した選手です。同じ守備位置の選手と交換します。獲得は最大2人です'),
+    element('p', 'note', waiver ? '同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大4人です' : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
   );
   if (got.length) box.append(element('p', 'good', `今年の獲得：${got.join('、')}`));
   if (retiring.length) box.append(element('p', 'bad', `引退：${retiring.join('、')}（交換しなければ、補強の後に新人が自動で入ります）`));
@@ -254,7 +298,7 @@ function renderMarket() {
     teamsElement(career, '他チームの方針と今年の補強', [...(career.waiverMoves || []), ...market.moves], market.order),
     pass,
     element('p', 'note', '候補をタップすると、今の選手と比べて獲得できます'),
-    chips(['全', ...POSITIONS], positionFilter, (key) => {
+    chips(['全', ...GROUP_NAMES], positionFilter, (key) => {
       positionFilter = key;
       chosen = null;
       render();
@@ -294,6 +338,7 @@ function renderGrowth() {
 }
 
 function render() {
+  document.querySelector('.overlay')?.remove();
   byId('year').textContent = `${career.year}年目`;
   renderResult();
   byId('phase').replaceChildren();

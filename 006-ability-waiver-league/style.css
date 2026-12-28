@@ -78,3 +78,15 @@ th, td { border-bottom: 1px solid #333; padding: 0.22rem 0.12rem; }
 a { color: #aaa; display: block; text-align: center; margin-top: 1rem; font-size: 0.85rem; }
 /* 320px でも、▲▼が付いた能力が1行に収まるように詰める */
 @media (max-width: 340px) { .grades { gap: 0.2rem; font-size: 0.66rem; } .grades small { margin-left: 0; font-size: 0.55rem; } }
+
+.own-stats th, .own-stats td { text-align: right; }
+.own-stats th:nth-child(2), .own-stats td:nth-child(2) { text-align: left; }
+.own-stats th:first-child, .own-stats td:first-child { text-align: center; }
+tr.out td { color: #ff7b72; }
+.overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, 0.75); }
+.dialog { max-width: 24rem; width: 100%; box-sizing: border-box; max-height: 80vh; overflow-y: auto; padding: 0.5rem 1rem 1rem;
+  border: 2px solid #ff7b72; border-radius: 0.8rem; background: #1c1c1c; }
+.dialog h2 { margin-top: 0.5rem; }
+.swap { display: block; margin: 0.4rem 0 0 auto; max-width: 100%; padding: 0.3rem 0.6rem; font-size: 0.75rem; }
+.compare-row { padding: 0.35rem 0; border-bottom: 1px solid #333; }
+.compare-row button.small { margin-top: 0.25rem; }

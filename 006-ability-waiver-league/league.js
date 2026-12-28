@@ -1,25 +1,84 @@
 // リーグの進行。画面には触れず、キャリア（保存するデータ）を作って進めるだけ
 // config.js、players.js、game.js、cpu.js を先に読み込む
 
-const slotPositions = () => [...POSITIONS, ...LEAGUE.benchPositions];
-const rosterSize = () => slotPositions().length;
-const slotCount = (position) => slotPositions().filter((p) => p === position).length;
+const rosterSize = () => Object.values(LEAGUE.roster).reduce((a, b) => a + b, 0);
 
-// 守備位置ごとの先発。指定の選手が出られればその選手、だめなら同じ守備位置の控え、それもいなければほかの控え
-function effectiveStarters(team) {
-  const healthy = team.players.filter((p) => !p.injured);
+const fits = (player, field) => !FIELD_GROUP[field] || player.position === FIELD_GROUP[field];
+const meets = (player, field) => player.skills.field >= (FIELD_NEED[field] || 0);
+
+// 選ぶ順（条件の厳しい場所から）。一塁とDHは、残った中の力のある選手
+const PICK_ORDER = ['捕', '遊', '中', '二', '三', '左', '右', '一', '指'];
+// players から9人を選び、守る場所を決める。keep の選手は優先して残す。
+// level 0：守備の条件を守る、1：守備の力は問わない（分類は守る）、2：誰でもよい。組めなければ null
+function pickNine(players, keep, level) {
+  const value = (p) => ratingOf(p) + (keep.has(p.id) ? 1000 : 0);
   const used = new Set();
   const found = {};
-  const take = (position, player) => { if (player) { found[position] = player; used.add(player.id); } };
-  const bestOf = (list) => maxBy(list.filter((p) => !used.has(p.id)), ratingOf);
-  for (const position of team.order) {
-    const chosen = healthy.find((p) => p.id === team.starters[position] && p.position === position);
-    take(position, chosen || bestOf(healthy.filter((p) => p.position === position)));
+  for (const field of PICK_ORDER) {
+    const best = maxBy(players.filter((p) => !used.has(p.id)
+      && (level >= 2 || fits(p, field)) && (level >= 1 || meets(p, field))), value);
+    if (!best) return null;
+    found[field] = best;
+    used.add(best.id);
   }
-  for (const position of team.order) if (!found[position]) take(position, bestOf(healthy));
-  // 9人そろわないほどケガが重なった場合は、ケガの選手に出てもらう（まず起きない）
-  for (const position of team.order) if (!found[position]) take(position, bestOf(team.players));
-  return team.order.map((position) => ({ position, player: found[position] }));
+  // 外野は守備のよい順に中堅・右翼・左翼。内野は遊撃・二塁・三塁
+  for (const fields of [['中', '右', '左'], ['遊', '二', '三']]) {
+    const sorted = fields.map((f) => found[f]).sort((a, b) => b.skills.field - a.skills.field);
+    fields.forEach((f, i) => { found[f] = sorted[i]; });
+  }
+  return found;
+}
+
+// 組めるうちで、いちばん条件を守れる9人
+function chooseNine(team, keep) {
+  const healthy = team.players.filter((p) => !p.injured);
+  return pickNine(healthy, keep, 0) || pickNine(healthy, keep, 1) || pickNine(healthy, keep, 2)
+    || pickNine(team.players, keep, 2); // 9人そろわないほどのケガ（まず起きない）
+}
+
+// ケガがなければ、守備の条件を守って組めるか（補強で条件を満たせなくならないかの確認）
+const canField = (players) => pickNine(players, new Set(), 0) !== null;
+
+// 打順どおりの { position: 守る場所, player }。team.lineup は打順（選手の id）
+function effectiveStarters(team) {
+  const found = chooseNine(team, new Set(team.lineup));
+  const entries = Object.entries(found).map(([position, player]) => ({ position, player }));
+  const slots = team.lineup.map((id) => entries.find((e) => e.player.id === id));
+  const rest = entries.filter((e) => !slots.includes(e));
+  // 出られない選手の打順には、代わりの選手が入る
+  return Array.from({ length: 9 }, (_, i) => slots[i] || rest.shift());
+}
+
+// 打順の out を in に代える。守備の条件が崩れる交代はできない（null）
+function swappedLineup(team, outId, inId) {
+  const current = effectiveStarters(team).map((s) => s.player.id);
+  const next = current.map((id) => (id === outId ? inId : id));
+  const nine = next.map((id) => team.players.find((p) => p.id === id));
+  // 今の9人で守れているレベルより悪くしない
+  const level = (players) => [0, 1, 2].find((l) => pickNine(players, new Set(), l));
+  const now = current.map((id) => team.players.find((p) => p.id === id));
+  const after = level(nine);
+  return after !== undefined && after <= level(now) ? next : null;
+}
+
+// 「先発と、その日に代わる控え」。控えは1人ずつ、守れる場所を受け持つ
+const COVER_ORDER = ['捕', '遊', '中', '二', '三', '左', '右', '一', '指'];
+function depthChart(team) {
+  const starters = effectiveStarters(team);
+  const starting = new Set(starters.map((s) => s.player.id));
+  const reserves = team.players.filter((p) => !p.injured && !starting.has(p.id)).sort((a, b) => ratingOf(b) - ratingOf(a));
+  const slots = starters.map(({ position, player }) => ({ position, player }));
+  for (const field of COVER_ORDER) {
+    const index = reserves.findIndex((p) => fits(p, field) && meets(p, field));
+    if (index >= 0) slots.find((s) => s.position === field).sub = reserves.splice(index, 1)[0];
+  }
+  const { base, perPoint, min, max, catcherRest } = PLAYING_TIME;
+  for (const slot of slots) {
+    if (!slot.sub) { slot.share = 1; continue; }
+    const share = clamp(base + (ratingOf(slot.player) - ratingOf(slot.sub)) * perPoint, { min, max });
+    slot.share = slot.position === '捕' ? share - catcherRest : share;
+  }
+  return slots;
 }
 
 // その年の調子が出る前の、能力どおりの成績（打順を組むためだけに使う）
@@ -30,10 +89,9 @@ function projected(starter) {
 
 // おすすめの先発と打順（打順の理論は 002 の lineup.js）
 function setAutoLineup(team) {
-  team.starters = {};
+  team.lineup = [];
   const starters = effectiveStarters(team);
-  team.order = autoLineup(starters.map(projected)).map((p) => p.starter.position);
-  for (const { position, player } of starters) team.starters[position] = player.id;
+  team.lineup = autoLineup(starters.map(projected)).map((p) => p.starter.player.id);
 }
 
 // シーズン前。全員のケガを抽選し、前の年が全休なら復帰のパワーアップを判定する
@@ -52,25 +110,31 @@ function preseason(career) {
 }
 
 function createCareer() {
-  const career = { version: 1, year: 1, nextId: 1, usedNameSet: new Set(), history: [], market: null, released: [] };
+  const career = { version: 2, year: 1, nextId: 1, usedNameSet: new Set(), history: [], market: null, released: [] };
   const teams = [OWN_TEAM_NAME, ...CPU_TEAM_NAMES].slice(0, LEAGUE.teams)
-    .map((name) => ({ name, players: [], order: [...POSITIONS], starters: {} }));
-  // 守備位置ごとに、全チーム分の現役選手を作る
-  const byPosition = Object.fromEntries(POSITIONS.map((p) => [p, []]));
-  const short = (p) => byPosition[p].length < LEAGUE.teams * slotCount(p);
-  while (POSITIONS.some(short)) {
-    for (const player of createNine(career)) {
-      if (short(player.position) && ageIntoLeague(player)) byPosition[player.position].push(player);
+    .map((name) => ({ name, players: [], lineup: [] }));
+  for (const group of GROUP_NAMES) {
+    const count = LEAGUE.roster[group];
+    const all = [];
+    while (all.length < LEAGUE.teams * count) {
+      const player = createNewcomer(career, group);
+      if (ageIntoLeague(player)) all.push(player);
     }
-  }
-  // 自チームは、守備位置ごとに最も弱い選手を集める（最弱スタート）。残りは、ほかのチームへ順不同で配る
-  for (const position of POSITIONS) {
-    const sorted = byPosition[position].sort((a, b) => ratingOf(a) - ratingOf(b));
-    teams[OWN].players.push(...sorted.splice(0, slotCount(position)));
-    const rest = dealOut(sorted, sorted.length);
-    teams.slice(1).forEach((team, i) => {
-      for (let k = 0; k < slotCount(position); k++) team.players.push(rest[i * slotCount(position) + k]);
-    });
+    all.sort((a, b) => ratingOf(a) - ratingOf(b));
+    // 守備の条件がある場所を守れる選手は、全チームに1人ずつ行き渡らせる
+    const qualified = [];
+    for (const field of Object.keys(FIELD_NEED).filter((f) => FIELD_GROUP[f] === group)) {
+      for (const team of teams) {
+        const index = all.findIndex((p) => meets(p, field));
+        if (index >= 0) qualified.push({ team, player: all.splice(index, 1)[0] });
+      }
+    }
+    // 弱い順に並んでいるので、自チームには守れる選手も含めて最も弱い選手が入る（最弱スタート）
+    for (const { team, player } of qualified) team.players.push(player);
+    const need = (team) => count - team.players.filter((p) => p.position === group).length;
+    teams[OWN].players.push(...all.splice(0, need(teams[OWN])));
+    const rest = dealOut(all, all.length);
+    for (const team of teams.slice(1)) team.players.push(...rest.splice(0, need(team)));
   }
   for (const team of teams) {
     for (const p of team.players) p.moves.push(`1年目：${team.name}に在籍`);
@@ -84,15 +148,29 @@ function createCareer() {
 
 // 全チーム総当たり。順位順の成績を返し、選手には今年の成績を残す
 function playLeague(teams, random = Math.random) {
-  const sides = teams.map((team) => {
-    const starters = effectiveStarters(team);
-    return { starters, batters: starters.map(({ player }) => toSeasonBatter(player)), prevented: preventedPerGame(starters) };
+  const squads = teams.map((team) => {
+    const batters = new Map();
+    const batterOf = (player) => {
+      if (!batters.has(player)) batters.set(player, toSeasonBatter(player));
+      return batters.get(player);
+    };
+    const slots = depthChart(team).map(({ position, player, sub, share }) => ({
+      position, share, main: batterOf(player), sub: sub && batterOf(sub),
+    }));
+    return { slots, batters };
   });
+  // 1試合ぶんの出場メンバーを決めて、出場数を数える
+  const lineupFor = ({ slots }) => {
+    const batters = slots.map((slot) => (random() < slot.share ? slot.main : slot.sub));
+    for (const batter of batters) batter.line.games++;
+    const fielders = batters.filter((_, i) => slots[i].position !== '指');
+    return { batters, prevented: fielders.reduce((sum, b) => sum + b.saved, 0) };
+  };
   const table = teams.map((_, id) => ({ id, wins: 0, losses: 0, runsFor: 0, runsAgainst: 0, tiebreak: random() }));
   for (let a = 0; a < teams.length; a++) {
     for (let b = a + 1; b < teams.length; b++) {
       for (let g = 0; g < LEAGUE.gamesPerOpponent; g++) {
-        const [runsA, runsB] = playLeagueGame(sides[a], sides[b], random);
+        const [runsA, runsB] = playLeagueGame(lineupFor(squads[a]), lineupFor(squads[b]), random);
         table[a].runsFor += runsA; table[a].runsAgainst += runsB;
         table[b].runsFor += runsB; table[b].runsAgainst += runsA;
         table[runsA > runsB ? a : b].wins++;
@@ -100,12 +178,8 @@ function playLeague(teams, random = Math.random) {
       }
     }
   }
-  const games = (teams.length - 1) * LEAGUE.gamesPerOpponent;
   teams.forEach((team, id) => {
-    for (const player of team.players) player.stats = blankLine();
-    sides[id].starters.forEach(({ player }, i) => {
-      player.stats = { ...sides[id].batters[i].line, games };
-    });
+    for (const player of team.players) player.stats = { ...(squads[id].batters.get(player)?.line || blankLine()) };
   });
   const difference = (row) => row.runsFor - row.runsAgainst;
   table.sort((x, y) => y.wins - x.wins || difference(y) - difference(x) || y.runsFor - x.runsFor || x.tiebreak - y.tiebreak);
@@ -119,7 +193,7 @@ function closeYear(player) {
   const stats = player.stats;
   player.years++;
   for (const key of ['games', 'hits', 'homeRuns']) player.totals[key] += stats[key];
-  const season = { ...stats, average: averageOf(stats), position: POSITION_IDS[player.position] };
+  const season = { ...stats, average: averageOf(stats), position: POSITION_IDS[player.field || DEFAULT_FIELD[player.position]] };
   player.retiring = retires(player.skills, season, player.age, player.years);
   if (player.retiring) return;
   player.previous = player.skills;
@@ -130,9 +204,16 @@ function closeYear(player) {
 // シーズンを戦い、記録を残して、ウェーバーを始める
 function runSeason(career) {
   const standings = playLeague(career.teams);
+  // 先発した場所を覚えておく（成績表と引退の判断に使う）
+  for (const team of career.teams) {
+    for (const player of team.players) delete player.field;
+    for (const { position, player } of effectiveStarters(team)) player.field = position;
+  }
   const rank = standings.findIndex((row) => row.id === OWN) + 1;
   const { wins, losses } = standings[rank - 1];
-  career.history.push({ year: career.year, wins, losses, rank, champion: career.teams[standings[0].id].name, standings });
+  // 自チームの個人成績は、補強で入れ替わる前に残す
+  const own = career.teams[OWN].players.map(({ name, position, field, injured, stats }) => ({ name, position: field || position, injured, ...stats }));
+  career.history.push({ year: career.year, wins, losses, rank, champion: career.teams[standings[0].id].name, standings, own });
   dullScouts(career.teams, standings);
   career.teams.forEach((team) => team.players.forEach(closeYear));
   career.released = [];
@@ -142,10 +223,7 @@ function runSeason(career) {
 }
 
 function createRookiePool(career) {
-  const count = Object.fromEntries(POSITIONS.map((p) => [p, 0]));
-  const pool = [];
-  while (pool.length < 9 * LEAGUE.rookiesPerPosition) pool.push(...createNine(career));
-  return pool.filter((p) => ++count[p.position] <= LEAGUE.rookiesPerPosition);
+  return GROUP_NAMES.flatMap((group) => Array.from({ length: LEAGUE.rookies[group] }, () => createNewcomer(career, group)));
 }
 
 // 指名順は、前の年の順位の下から
@@ -177,7 +255,8 @@ function exchange(career, teamId, incoming, outgoing, fill = false) {
   incoming.joined = career.year;
   incoming.moves.push(`${career.year}年目オフ：${kind}で${team.name}へ`);
   team.players[index] = incoming;
-  if (team.starters[outgoing.position] === outgoing.id) team.starters[outgoing.position] = incoming.id;
+  delete incoming.field;
+  team.lineup = team.lineup.map((id) => (id === outgoing.id ? incoming.id : id));
   if (!outgoing.retiring) {
     outgoing.releasedBy = teamId;
     outgoing.moves.push(`${career.year}年目オフ：${team.name}を退団`);
@@ -232,12 +311,11 @@ function fillRetired(career) {
   career.teams.forEach((team, id) => {
     for (const player of team.players.filter((p) => p.retiring)) {
       const value = id === OWN ? ratingOf : (p) => policyValue(team, p, career.year);
-      let rookie = maxBy(career.market.pool.filter((p) => p.position === player.position), value);
-      while (!rookie) {
-        const found = createNine(career).find((p) => p.position === player.position);
-        career.market.pool.push(found);
-        rookie = found;
-      }
+      const same = () => career.market.pool.filter((p) => p.position === player.position);
+      if (!same().length) career.market.pool.push(createNewcomer(career, player.position));
+      // 守備の条件を満たせる新人がいれば、その中から選ぶ
+      const keeps = same().filter((r) => canField(team.players.map((p) => (p === player ? r : p))));
+      const rookie = maxBy(keeps.length ? keeps : same(), value);
       exchange(career, id, rookie, player, true);
     }
   });
@@ -256,8 +334,24 @@ function serialize(career) {
   const { usedNameSet, ...rest } = career;
   return JSON.stringify({ ...rest, usedNames: [...usedNameSet].slice(-LEAGUE.rememberNames) });
 }
+// 守備位置が9つだった保存データを、3分類に直す（DHは外野手に入れると、編成の人数が合う）
+const OLD_GROUPS = { 捕: '捕手', 一: '内野手', 二: '内野手', 三: '内野手', 遊: '内野手', 左: '外野手', 中: '外野手', 右: '外野手', 指: '外野手' };
+function upgrade(career) {
+  const everyone = [...career.teams.flatMap((t) => t.players), ...(career.market?.pool || []),
+    ...(career.released || []), ...(career.rookiesLeft || [])];
+  for (const p of everyone) p.position = OLD_GROUPS[p.position] || p.position;
+  for (const m of career.market?.moves || []) m.position = OLD_GROUPS[m.position] || m.position;
+  for (const team of career.teams) {
+    team.lineup = (team.order || []).map((position) => team.starters[position]).filter((id) => id !== undefined);
+    delete team.order;
+    delete team.starters;
+  }
+  career.version = 2;
+}
+
 function deserialize(text) {
   const { usedNames, ...career } = JSON.parse(text);
+  if (career.version === 1) upgrade(career);
   // 別々に保存された同じ選手は、1つにまとめる（トライアウトの候補と放出の一覧）
   if (career.market?.kind === 'tryout') {
     const byId = new Map(career.market.pool.map((p) => [p.id, p]));

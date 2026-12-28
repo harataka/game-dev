@@ -24,6 +24,7 @@ function toSeasonBatter(player) {
     stealSuccess: success,
     speed: Math.min(1, steals / 40),
     line: blankLine(),
+    saved: fieldingRunsSaved(player.skills, SEASON_GAMES) / SEASON_GAMES, // 守備と肩で1試合に防ぐ失点
   };
 }
 
@@ -103,13 +104,8 @@ function createRecordingOffense(batters, random) {
   };
 }
 
-// スタメンの守備と肩で、1試合に防ぐ失点（指名打者は守らない）
-const preventedPerGame = (starters) => starters
-  .filter(({ position }) => position !== '指')
-  .reduce((sum, { player }) => sum + fieldingRunsSaved(player.skills, SEASON_GAMES), 0) / SEASON_GAMES;
-
 const MAX_INNINGS = 30;
-// 1試合。side は { batters, prevented }。端数の失点抑制は、確率で1点に丸める
+// 1試合。side は { batters, prevented }（prevented はその試合の守備で防ぐ失点。指名打者は守らない）。端数の失点抑制は、確率で1点に丸める
 function playLeagueGame(a, b, random) {
   const offense = [createRecordingOffense(a.batters, random), createRecordingOffense(b.batters, random)];
   const held = [Math.floor(b.prevented - PITCHING_RUNS + random()), Math.floor(a.prevented - PITCHING_RUNS + random())];
