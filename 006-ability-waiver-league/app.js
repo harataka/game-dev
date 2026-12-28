@@ -120,7 +120,7 @@ function playerCard(player, heading) {
   if (player.injured) title.append(badge('全休', 'out'));
   if (player.joined === career.year - 1) title.append(badge('新加入', 'new'));
   if (player.comeback) title.append(badge('復帰', 'new'));
-  box.append(title, statsLine(player), skillRow(player, player.previous), historyElement(player));
+  box.append(title, statsLine(player), skillRow(player, player.previous));
   return box;
 }
 
@@ -151,13 +151,17 @@ function renderPreseason() {
     card.append(element('span', 'handle', '≡'), playerCard(player, `${i + 1}. [${posLabel(position)}] ${player.name}`), moves);
     return card;
   }));
-  enableReorder(list, ids, setOrder);
+  enableReorder(list, ids, setOrder, (id) => showPlayer(team.players.find((p) => p.id === id)));
 
   const starting = new Set(ids);
   const reserves = team.players.filter((p) => !starting.has(p.id));
   const benchCard = (player) => {
     const card = element('div', 'player');
     card.append(playerCard(player, player.name));
+    card.classList.add('tappable');
+    card.addEventListener('click', (event) => {
+      if (!event.target.closest('select')) showPlayer(player);
+    });
     if (player.injured) return card;
     const choices = starters.map((s, i) => ({ s, i, next: swappedLineup(team, s.player.id, player.id) })).filter((c) => c.next);
     const select = element('select', 'swap');
@@ -184,7 +188,7 @@ function renderPreseason() {
   box.append(
     element('h2', '', `${career.year}年目の打順を決める`),
     injuryNews(starters),
-    element('p', 'note', '≡ をドラッグ、↑↓、または2人を順にタップで入れ替え。ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備。▲▼は、去年からランクが変わった項目です。守る場所は守備の力で決まります（遊撃は守備C以上、二塁と中堅はD以上）。控えも力の差に応じて試合に出ます'),
+    element('p', 'note', '選手の行をタップすると歴代の成績と能力。打順は ≡ のドラッグ、↑↓、または ≡ をタップしてから相手をタップで入れ替え。ミ＝ミート、パ＝パワー、眼＝選球眼、走＝走力、守＝守備。▲▼は、去年からランクが変わった項目です。守る場所は守備の力で決まります（遊撃は守備C以上、二塁と中堅はD以上）。控えも力の差に応じて試合に出ます'),
     list,
     start,
     element('h2', '', `控え（${bench.length}人）`),
@@ -284,7 +288,7 @@ function renderMarket() {
   );
   const own = element('details');
   own.open = true;
-  own.append(element('summary', '', 'あなたのチーム'), rosterTable(career));
+  own.append(element('summary', '', 'あなたのチーム'), element('p', 'note', '行をタップすると、歴代の成績と能力が出ます'), rosterTable(career));
   const order = element('p', 'note', `順位が下のチームから順に指名します。ここまでに他チームが${taken}人を獲得しました`);
   const retiring = career.teams[OWN].players.filter((p) => p.retiring).map((p) => p.name);
   box.append(

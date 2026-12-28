@@ -1,4 +1,4 @@
-// 打順の並び替え（002 の操作：≡ のドラッグ、↑↓、2人を順にタップ）。onSwap と onOrder に結果を返す
+// 打順の並び替え（≡ のドラッグ、↑↓、≡ をタップしてから相手をタップ）。行のタップは onOpen、並び替えの結果は onOrder に返す
 // view.js を先に読み込む
 
 const SLIDE_MS = 160;
@@ -6,7 +6,7 @@ const SCROLL_EDGE = 80;
 const SCROLL_MAX = 14;
 
 // list の li は card.key（守備位置）を持つ。order は、今の並びの key の配列
-function enableReorder(list, order, onOrder) {
+function enableReorder(list, order, onOrder, onOpen) {
   let dragging = false;
   let selected = null;
 
@@ -25,17 +25,22 @@ function enableReorder(list, order, onOrder) {
 
   list.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
   list.addEventListener('contextmenu', (e) => e.preventDefault());
+  // ≡ のタップ：1人目を選ぶ、2人目で入れ替える
+  const tapHandle = (key) => {
+    if (!selected || selected === key) select(selected ? null : key);
+    else swap(selected, key);
+  };
   list.addEventListener('click', (event) => {
     const card = event.target.closest('li');
-    if (!card || dragging || event.target.closest('button, .handle, details')) return;
-    if (!selected || selected === card.key) select(selected ? null : card.key);
+    if (!card || dragging || event.target.closest('button, .handle')) return;
+    if (!selected) onOpen(card.key);
+    else if (selected === card.key) select(null);
     else swap(selected, card.key);
   });
   list.addEventListener('pointerdown', (event) => {
     const card = event.target.closest('li');
     if (!card || !event.isPrimary || event.button !== 0 || dragging || !event.target.closest('.handle')) return;
     event.preventDefault();
-    select(null);
     startDrag(event.pointerId, card, event.clientY);
   });
 
@@ -63,6 +68,7 @@ function enableReorder(list, order, onOrder) {
     card.classList.add('dragging');
 
     let y = startY;
+    let moved = false; // ほとんど動かさずに離したら、タップ
     let frame = 0;
     const others = () => [...list.children].filter((el) => el !== card && el !== gap);
     const place = () => {
@@ -86,7 +92,8 @@ function enableReorder(list, order, onOrder) {
     const onMove = (e) => {
       if (e.pointerId !== pointerId) return;
       y = e.clientY;
-      place();
+      if (Math.abs(y - startY) > 8) moved = true;
+      if (moved) place();
     };
     const onEnd = (e) => {
       if (e.pointerId !== pointerId) return;
@@ -101,6 +108,8 @@ function enableReorder(list, order, onOrder) {
       card.removeAttribute('style');
       const next = [...list.children].map((li) => li.key);
       if (next.some((key, i) => key !== order[i])) commit(next);
+      else if (!moved && e.type === 'pointerup') tapHandle(card.key);
+      else select(null);
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onEnd);
