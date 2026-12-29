@@ -220,7 +220,9 @@ function playYear() {
 function compareTable(player) {
   const box = element('div', 'incumbent');
   const team = career.teams[OWN];
-  for (const mine of openPlayers(career, OWN).filter((p) => p.position === player.position)) {
+  // 去年の出場が少ない順（全休や出場なしは一番上）
+  const games = (p) => p.stats?.games || 0;
+  for (const mine of openPlayers(career, OWN).filter((p) => p.position === player.position).sort((a, b) => games(a) - games(b))) {
     const row = element('div', 'compare-row');
     const title = titleRow(mine, mine.name);
     if (mine.injured) title.append(badge('全休', 'out'));
