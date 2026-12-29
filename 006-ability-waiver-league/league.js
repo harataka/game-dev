@@ -325,6 +325,7 @@ function closeMarket(career) {
   career.lastMarket = [...career.waiverMoves, ...market.moves];
   delete career.waiverMoves;
   delete career.rookiesLeft; // 引退があった頃の保存データに残っている
+  career.lastReleased = career.released; // 直前の補強の一覧から開けるように、1年だけ残す
   career.released = [];
   career.market = null;
   career.year++;
