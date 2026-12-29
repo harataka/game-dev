@@ -247,13 +247,17 @@ function candidateCard(player) {
   box.addEventListener('click', (event) => {
     if (event.target.closest('button, details')) return;
     const before = chosen;
+    const top = box.getBoundingClientRect().top;
     chosen = before === player.id ? null : player.id;
     // 一覧は作り直さず、開くカードと閉じるカードだけ差し替える
     if (before !== null && before !== player.id) {
       const old = career.market.pool.find((p) => p.id === before);
       byId(`candidate-${before}`)?.replaceWith(candidateCard(old));
     }
-    box.replaceWith(candidateCard(player));
+    const next = candidateCard(player);
+    box.replaceWith(next);
+    // 上で開いていたカードが閉じても、タップしたカードは画面の同じ位置に置く
+    scrollBy(0, next.getBoundingClientRect().top - top);
   });
   box.id = `candidate-${player.id}`;
   return box;
