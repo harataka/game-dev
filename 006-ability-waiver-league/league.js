@@ -266,6 +266,14 @@ const openPlayers = (career, id) => career.teams[id].players.filter((p) => p.joi
 const candidatesFor = (career, id) => career.market.pool.filter((p) => p.releasedBy !== id
   && openPlayers(career, id).some((mine) => mine.position === p.position));
 
+// 自チームを離れた選手は、後から成績表で開けるように、その時点の記録を残す
+function keepAlumnus(career, player) {
+  const { name, position, age, route, base, skills, log, moves, retiring } = player;
+  const end = retiring ? '引退' : '自チームを退団';
+  (career.alumni = career.alumni || {})[name] = { name, position, age, route, base: { ...base }, skills: { ...skills },
+    log: [...(log || [])], moves: [...moves, `${career.year}年目オフ：${end}`] };
+}
+
 function exchange(career, teamId, incoming, outgoing, fill = false) {
   const { market } = career;
   const team = career.teams[teamId];
@@ -279,6 +287,7 @@ function exchange(career, teamId, incoming, outgoing, fill = false) {
   team.players[index] = incoming;
   delete incoming.field;
   team.lineup = team.lineup.map((id) => (id === outgoing.id ? incoming.id : id));
+  if (teamId === OWN) keepAlumnus(career, outgoing);
   if (!outgoing.retiring) {
     outgoing.releasedBy = teamId;
     outgoing.moves.push(`${career.year}年目オフ：${team.name}を退団`);
