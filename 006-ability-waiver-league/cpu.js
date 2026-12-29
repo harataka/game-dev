@@ -52,9 +52,8 @@ function misread(text) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-// そのチームから見た選手の値打ち。引退する選手は、いないのと同じ
+// そのチームから見た選手の値打ち
 function policyValue(team, player, year) {
-  if (player.retiring) return -Infinity;
   const noise = misread(`${team.name}|${player.id}|${year}`) * (MISREAD.base + MISREAD.blur * (1 - team.skill));
   const seen = ratingOf(player) + noise + TASTE_WEIGHT * (player.skills[TASTES[team.taste].key] - 50);
   if (team.policy !== 'youth') return seen;

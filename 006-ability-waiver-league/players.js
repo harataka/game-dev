@@ -1,10 +1,7 @@
-// リーグの選手。生成・成長・引退は 005 の部品をそのまま使う。画面には触れない
+// リーグの選手。生成・成長は 005 の部品をそのまま使う。画面には触れない
 // 002 の names-data.js、generator.js と、005 の abilities.js、positions.js、season.js、career.js、injury.js を先に読み込む
 
 const GROUP_NAMES = Object.keys(LEAGUE.roster);
-// 引退の判断で使う 005 の守備位置。出番がなかった選手は、分類ごとの標準の場所で数える
-const POSITION_IDS = { 捕: 'C', 一: '1B', 二: '2B', 三: '3B', 遊: 'SS', 左: 'LF', 中: 'CF', 右: 'RF', 指: 'DH' };
-const DEFAULT_FIELD = { 捕手: '捕', 内野手: '三', 外野手: '右' };
 
 // 名簿の中の力の目安。打撃の総合力に守備を少し足す。画面には出さない
 const ratingOf = (p) => battingValue(p.skills) + 0.15 * (defenseOf(p.skills) - 50);
@@ -20,7 +17,7 @@ function createAmateur() {
   return {
     name: player.name, base: player.base, growthType: player.growthType, peakAge: player.peakAge,
     route: route.label, age: entryAge, years: 0, skills: player.entrySkills,
-    injured: false, retiring: false, totals: { games: 0, hits: 0, homeRuns: 0 }, moves: [],
+    injured: false, totals: { games: 0, hits: 0, homeRuns: 0 }, moves: [],
   };
 }
 

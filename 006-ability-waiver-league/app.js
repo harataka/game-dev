@@ -125,7 +125,7 @@ function playerCard(player, heading) {
   if (player.injured) title.append(badge('全休', 'out'));
   if (player.joined === career.year - 1) title.append(badge('新加入', 'new'));
   if (player.comeback) title.append(badge('復帰', 'new'));
-  box.append(title, statsLine(player), skillRow(player, lastYearOf(player)));
+  box.append(title, statsLine(player), skillRow(player, player.previous));
   return box;
 }
 
@@ -223,14 +223,12 @@ function compareTable(player) {
   for (const mine of openPlayers(career, OWN).filter((p) => p.position === player.position)) {
     const row = element('div', 'compare-row');
     const title = titleRow(mine, mine.name);
-    if (mine.retiring) title.append(badge('引退', 'out'));
     if (mine.injured) title.append(badge('全休', 'out'));
     row.append(title, statsLine(mine), ...abilityRows(mine), button('この選手と交換', 'small', (event) => {
       event.stopPropagation();
-      const after = mine.retiring ? `${mine.name}は引退します` : `${mine.name}は放出されます`;
+      // 確認は、守備の条件を満たせなくなるときだけ出す
       const broken = canField(team.players) && !canField(team.players.map((p) => (p === mine ? player : p)));
-      const warning = broken ? '\n注意：交換すると、遊撃・二塁・中堅の守備の条件を満たせなくなります' : '';
-      if (confirm(`${player.name}を獲得しますか？\n${after}${warning}`)) makePick(player, mine);
+      if (!broken || confirm('交換すると、遊撃・二塁・中堅の守備の条件を満たせなくなります。交換しますか？')) makePick(player, mine);
     }));
     box.append(row);
   }
@@ -300,14 +298,12 @@ function renderMarket() {
   own.open = true;
   own.append(element('summary', '', 'あなたのチーム'), element('p', 'note', '行をタップすると、歴代の成績と能力が出ます。▲▼は去年からランクが上がった・下がった能力です'), rosterTable(career));
   const order = element('p', 'note', `順位が下のチームから順に指名します。ここまでに他チームが${taken}人を獲得しました`);
-  const retiring = career.teams[OWN].players.filter((p) => p.retiring).map((p) => p.name);
   box.append(
     element('h2', '', `${waiver ? '補強1：ウェーバー（新人）' : '補強2：トライアウト（放出された選手）'}　${round}巡目／${market.rounds}巡`),
     order,
     element('p', 'note', waiver ? `同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大${market.rounds}人です` : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
   );
   if (got.length) box.append(element('p', 'good', `今年の獲得：${got.join('、')}`));
-  if (retiring.length) box.append(element('p', 'bad', `引退：${retiring.join('、')}（交換しなければ、補強の後に新人が自動で入ります）`));
   box.append(
     own,
     teamsElement(career, '他チームの方針と今年の補強', [...(career.waiverMoves || []), ...market.moves], market.order),

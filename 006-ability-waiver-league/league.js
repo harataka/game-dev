@@ -99,7 +99,7 @@ function preseason(career) {
   career.teams.forEach((team, id) => {
     for (const player of team.players) {
       const was = player.injured;
-      player.injured = rollsInjury(player);
+      player.injured = career.year > 1 && rollsInjury(player); // 1年目はケガなし
       player.part = player.injured ? injuredPart() : undefined;
       player.comeback = was && !player.injured && rollsComeback(player);
       if (player.comeback) player.skills = powerUp(player.skills);
@@ -208,16 +208,13 @@ function backfillLogs(career) {
   }
 }
 
-// シーズン後の1人分。引退するか、1歳年を取って能力が変わる
+// シーズン後の1人分。引退はなく、1歳年を取って能力が変わる（衰えた選手は、指名の入れ替えで抜ける）
 function closeYear(player, year) {
   const stats = player.stats;
   // 年ごとの記録（成績と、その年の能力）。歴代の表に使う
   (player.log = player.log || []).push(logEntry(year, player.age, stats, player.injured, player.skills));
   player.years++;
   for (const key of ['games', 'hits', 'homeRuns']) player.totals[key] += stats[key];
-  const season = { ...stats, average: averageOf(stats), position: POSITION_IDS[player.field || DEFAULT_FIELD[player.position]] };
-  player.retiring = retires(player.skills, season, player.age, player.years);
-  if (player.retiring) return;
   player.previous = player.skills;
   player.skills = nextSkills(player, player.skills, player.age, player.injured);
   player.age++;
@@ -226,7 +223,7 @@ function closeYear(player, year) {
 // シーズンを戦い、記録を残して、ウェーバーを始める
 function runSeason(career) {
   const standings = playLeague(career.teams);
-  // 先発した場所を覚えておく（成績表と引退の判断に使う）
+  // 先発した場所を覚えておく（成績表に使う）
   for (const team of career.teams) {
     for (const player of team.players) delete player.field;
     for (const { position, player } of effectiveStarters(team)) player.field = position;
@@ -268,19 +265,18 @@ const candidatesFor = (career, id) => career.market.pool.filter((p) => p.release
 
 // 自チームを離れた選手は、後から成績表で開けるように、その時点の記録を残す
 function keepAlumnus(career, player) {
-  const { name, position, age, route, base, skills, log, moves, retiring } = player;
-  const end = retiring ? '引退' : '自チームを退団';
+  const { name, position, age, route, base, skills, log, moves } = player;
   (career.alumni = career.alumni || {})[name] = { name, position, age, route, base: { ...base }, skills: { ...skills },
-    log: [...(log || [])], moves: [...moves, `${career.year}年目オフ：${end}`] };
+    log: [...(log || [])], moves: [...moves, `${career.year}年目オフ：自チームを退団`] };
 }
 
-function exchange(career, teamId, incoming, outgoing, fill = false) {
+function exchange(career, teamId, incoming, outgoing) {
   const { market } = career;
   const team = career.teams[teamId];
   const index = team.players.indexOf(outgoing);
   if (index < 0 || incoming.position !== outgoing.position) throw new Error('交換できない組み合わせです');
   market.pool.splice(market.pool.indexOf(incoming), 1);
-  const kind = fill ? '引退の穴埋め' : market.kind === 'waiver' ? 'ウェーバー' : 'トライアウト';
+  const kind = market.kind === 'waiver' ? 'ウェーバー' : 'トライアウト';
   delete incoming.releasedBy;
   incoming.joined = career.year;
   incoming.moves.push(`${career.year}年目オフ：${kind}で${team.name}へ`);
@@ -288,13 +284,11 @@ function exchange(career, teamId, incoming, outgoing, fill = false) {
   delete incoming.field;
   team.lineup = team.lineup.map((id) => (id === outgoing.id ? incoming.id : id));
   if (teamId === OWN) keepAlumnus(career, outgoing);
-  if (!outgoing.retiring) {
-    outgoing.releasedBy = teamId;
-    outgoing.moves.push(`${career.year}年目オフ：${team.name}を退団`);
-    career.released.push(outgoing);
-    if (market.kind === 'tryout') market.pool.push(outgoing);
-  }
-  const move = { team: teamId, kind, round: fill ? 0 : marketRound(market), position: incoming.position, in: incoming.name, age: incoming.age, out: outgoing.name };
+  outgoing.releasedBy = teamId;
+  outgoing.moves.push(`${career.year}年目オフ：${team.name}を退団`);
+  career.released.push(outgoing);
+  if (market.kind === 'tryout') market.pool.push(outgoing);
+  const move = { team: teamId, kind, round: marketRound(market), position: incoming.position, in: incoming.name, age: incoming.age, out: outgoing.name };
   market.moves.push(move);
   if (teamId === OWN) career.lastMoves.push(move);
 }
@@ -322,34 +316,16 @@ function closeMarket(career) {
   const { market } = career;
   if (market.kind === 'waiver') {
     career.waiverMoves = market.moves;
-    career.rookiesLeft = market.pool;
     openMarket(career, 'tryout', career.released.slice(), career.history[career.history.length - 1].standings);
     return;
   }
-  fillRetired(career);
   career.lastMarket = [...career.waiverMoves, ...market.moves];
   delete career.waiverMoves;
-  delete career.rookiesLeft;
+  delete career.rookiesLeft; // 引退があった頃の保存データに残っている
   career.released = [];
   career.market = null;
   career.year++;
   preseason(career);
-}
-
-// 指名で埋まらなかった引退選手の穴は、指名の回数を使わずに、残った新人で埋める
-function fillRetired(career) {
-  career.market.pool = career.rookiesLeft;
-  career.teams.forEach((team, id) => {
-    for (const player of team.players.filter((p) => p.retiring)) {
-      const value = id === OWN ? ratingOf : (p) => policyValue(team, p, career.year);
-      const same = () => career.market.pool.filter((p) => p.position === player.position);
-      if (!same().length) career.market.pool.push(createNewcomer(career, player.position));
-      // 守備の条件を満たせる新人がいれば、その中から選ぶ
-      const keeps = same().filter((r) => canField(team.players.map((p) => (p === player ? r : p))));
-      const rookie = maxBy(keeps.length ? keeps : same(), value);
-      exchange(career, id, rookie, player, true);
-    }
-  });
 }
 
 // 自チームの指名。incoming が null なら、この回は見送る。all なら残りの回も見送る
@@ -380,10 +356,23 @@ function upgrade(career) {
   career.version = 2;
 }
 
+// 引退があった頃の保存データ：引退予定だった選手も現役に戻し、止まっていた1年分を進める
+function reviveRetiring(career) {
+  for (const player of career.teams.flatMap((t) => t.players)) {
+    if (player.retiring && career.market) {
+      player.previous = player.skills;
+      player.skills = nextSkills(player, player.skills, player.age, player.injured);
+      player.age++;
+    }
+    delete player.retiring;
+  }
+}
+
 function deserialize(text) {
   const { usedNames, ...career } = JSON.parse(text);
   if (career.version === 1) upgrade(career);
   backfillLogs(career);
+  reviveRetiring(career);
   // 別々に保存された同じ選手は、1つにまとめる（トライアウトの候補と放出の一覧）
   if (career.market?.kind === 'tryout') {
     const byId = new Map(career.market.pool.map((p) => [p.id, p]));

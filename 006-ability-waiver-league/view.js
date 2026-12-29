@@ -44,8 +44,6 @@ function changeMark(value, before, toRank) {
   const up = value > before;
   return element('small', up ? 'up' : 'down', up ? '▲' : '▼');
 }
-// 去年の能力。引退する選手は能力が動かないので、印を出さない
-const lastYearOf = (player) => (player.retiring ? undefined : player.previous);
 
 // 能力をランクで並べる。before があれば、ランクが変わった項目に ▲▼ を付ける
 function grades(title, keys, labels, values, before, toRank) {
@@ -66,7 +64,7 @@ function grades(title, keys, labels, values, before, toRank) {
 const skillRow = (player, before) => grades('能力', SKILL_KEYS, SKILL_SHORT, player.skills, before, rankOf);
 const abilityRows = (player) => [
   grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
-  skillRow(player, lastYearOf(player)),
+  skillRow(player, player.previous),
 ];
 
 const badge = (text, className) => element('span', `badge ${className}`, text);
@@ -279,14 +277,13 @@ function rosterTable(career) {
   for (const player of inOrder.sort((a, b) => Boolean(a.injured) - Boolean(b.injured))) {
     const tr = element('tr', player.injured ? 'out' : '');
     const name = element('td', '', player.name);
-    if (player.retiring) name.append(badge('引退', 'out'));
     if (player.injured) name.append(badge('全休', 'out'));
     if (player.joined === career.year) name.append(badge('新', 'new'));
     tr.append(element('td', '', GROUP_SHORT[player.position]), name, element('td', '', player.age),
       ...SKILL_KEYS.map((key) => {
         const td = element('td');
         td.append(rankElement(rankOf(player.skills[key])));
-        const mark = changeMark(player.skills[key], lastYearOf(player)?.[key], rankOf);
+        const mark = changeMark(player.skills[key], player.previous?.[key], rankOf);
         if (mark) td.append(mark);
         return td;
       }));
