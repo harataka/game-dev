@@ -106,14 +106,14 @@ function careerStatsTable(log) {
 }
 
 // 歴代能力の表。最後の行は、今の能力
-function careerSkillsTable(player) {
+function careerSkillsTable(player, current = true) {
   const table = element('table', 'career-table skills');
   const head = element('tr');
   head.append(...['年', '齢', ...SKILL_KEYS.map((key) => SKILL_SHORT[key])].map((text) => element('th', '', text)));
   table.append(head);
   const rows = (player.log || []).filter((s) => s.skills)
     .map((s) => ({ year: s.year, age: s.age, values: s.skills }));
-  rows.push({ year: '今', age: player.age, values: SKILL_KEYS.map((key) => player.skills[key]) });
+  if (current) rows.push({ year: '今', age: player.age, values: SKILL_KEYS.map((key) => player.skills[key]) });
   for (const { year, age, values } of rows) {
     const tr = element('tr', year === '今' ? 'total' : '');
     tr.append(element('td', '', year), element('td', '', age), ...values.map((value) => {
@@ -127,7 +127,8 @@ function careerSkillsTable(player) {
 }
 
 // 選手の行をタップすると開く画面
-function showPlayer(player) {
+// gone は、もうリーグにいない選手（離れた時点の記録を出し、「今」の能力は出さない）
+function showPlayer(player, gone = false) {
   document.querySelector('.overlay')?.remove();
   const overlay = element('div', 'overlay');
   const dialog = element('div', 'dialog player-dialog');
@@ -136,11 +137,12 @@ function showPlayer(player) {
   const close = () => overlay.remove();
   const log = player.log || [];
   dialog.append(titleRow(player, player.name),
+    ...(gone ? [element('p', 'note', 'もうリーグにいない選手です（自チームを離れた時点の記録）')] : []),
     grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
     element('h3', '', '歴代成績'),
     log.length ? careerStatsTable(log) : element('p', 'note', 'まだ記録はありません'),
     element('h3', '', '歴代能力'),
-    careerSkillsTable(player),
+    careerSkillsTable(player, !gone),
     element('h3', '', '経歴'),
     ...player.moves.map((text) => element('p', 'note', text)),
     button('閉じる', 'primary', close));
@@ -149,8 +151,35 @@ function showPlayer(player) {
   document.body.append(overlay);
 }
 
-// 自チームの1年分の個人成績。打席の多い順で、ケガで全休の選手は一番下
-function ownStatsTable(rows) {
+// 記録を残す前に離れた選手は、自チームの個人成績に残る分だけを出す
+function showFormer(career, name) {
+  const log = career.history.flatMap((record) => (record.own || []).filter((r) => r.name === name)
+    .map((r) => ({ ...r, year: record.year, age: '−' })));
+  document.querySelector('.overlay')?.remove();
+  const overlay = element('div', 'overlay');
+  const dialog = element('div', 'dialog player-dialog');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', `${name}の成績`);
+  dialog.append(element('h3', '', name),
+    element('p', 'note', 'もうリーグにいない選手です。残っているのは自チームでの成績だけです'),
+    careerStatsTable(log),
+    button('閉じる', 'primary', () => overlay.remove()));
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
+  overlay.append(dialog);
+  document.body.append(overlay);
+}
+
+// 個人成績の行の名前から選手を探して開く。今リーグにいる選手は、最新の記録を出す
+function showByName(career, name) {
+  const now = [...career.teams.flatMap((t) => t.players), ...(career.market?.pool || []), ...(career.released || [])]
+    .find((p) => p.name === name);
+  if (now) showPlayer(now);
+  else if (career.alumni?.[name]) showPlayer(career.alumni[name], true);
+  else showFormer(career, name);
+}
+
+// 自チームの1年分の個人成績。打席の多い順で、ケガで全休の選手は一番下。行をタップすると選手の画面が開く
+function ownStatsTable(career, rows) {
   const table = element('table', 'own-stats');
   const line = (cells, className, tag = 'td') => {
     const tr = element('tr', className);
@@ -159,15 +188,20 @@ function ownStatsTable(rows) {
   };
   table.append(line(['守', '選手', '試', '打率', '本', '点', '盗'], '', 'th'));
   const sorted = [...rows].sort((a, b) => Boolean(a.injured) - Boolean(b.injured) || b.plateAppearances - a.plateAppearances);
+  const open = (tr, name) => {
+    tr.classList.add('tappable');
+    tr.addEventListener('click', () => showByName(career, name));
+    table.append(tr);
+  };
   for (const s of sorted) {
     if (s.injured) {
       const tr = line([GROUP_SHORT[s.position] || posLabel(s.position), s.name], 'out');
       const cell = element('td', '', 'ケガで全休');
       cell.colSpan = 5;
       tr.append(cell);
-      table.append(tr);
+      open(tr, s.name);
     } else {
-      table.append(line([GROUP_SHORT[s.position] || posLabel(s.position), s.name, s.games, s.atBats ? rate(averageOf(s)) : '−', s.homeRuns, s.rbi, s.steals]));
+      open(line([GROUP_SHORT[s.position] || posLabel(s.position), s.name, s.games, s.atBats ? rate(averageOf(s)) : '−', s.homeRuns, s.rbi, s.steals]), s.name);
     }
   }
   return table;

@@ -57,7 +57,7 @@ function renderResult() {
   const all = element('details');
   all.append(element('summary', '', `${last.year}年目の全順位`), standingsTable(career, last.standings, { full: true, tags: true }));
   box.append(all);
-  if (last.own) box.append(element('h2', '', `${last.year}年目の個人成績`), ownStatsTable(last.own));
+  if (last.own) box.append(element('h2', '', `${last.year}年目の個人成績`), ownStatsTable(career, last.own));
   if (career.history.length > 1) box.append(pastStandings());
 }
 
@@ -70,7 +70,7 @@ function pastStandings() {
     year.addEventListener('toggle', () => {
       if (!year.open || year.children.length > 1) return;
       year.append(standingsTable(career, record.standings, { full: true }));
-      if (record.own) year.append(element('p', 'note', '個人成績'), ownStatsTable(record.own));
+      if (record.own) year.append(element('p', 'note', '個人成績'), ownStatsTable(career, record.own));
     });
     box.append(year);
   }
