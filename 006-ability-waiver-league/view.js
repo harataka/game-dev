@@ -136,15 +136,15 @@ function careerSkillsTable(player, current = true) {
 // 選手の行をタップすると開く画面
 // gone は、もうリーグにいない選手（離れた時点の記録を出し、「今」の能力は出さない）
 function showPlayer(player, gone = false) {
-  document.querySelector('.overlay')?.remove();
-  const overlay = element('div', 'overlay');
+  document.querySelector('.player-overlay')?.remove();
+  const overlay = element('div', 'overlay player-overlay');
   const dialog = element('div', 'dialog player-dialog');
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-label', `${player.name}の成績と能力`);
   const close = () => overlay.remove();
   const log = player.log || [];
   dialog.append(titleRow(player, player.name),
-    ...(gone ? [element('p', 'note', 'もうリーグにいない選手です（自チームを離れた時点の記録）')] : []),
+    ...(gone ? [element('p', 'note', 'もうリーグにいない選手です（離れた時点の記録）')] : []),
     grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
     element('h3', '', '歴代成績'),
     log.length ? careerStatsTable(log) : element('p', 'note', 'まだ記録はありません'),
@@ -162,26 +162,39 @@ function showPlayer(player, gone = false) {
 function showFormer(career, name) {
   const log = career.history.flatMap((record) => (record.own || []).filter((r) => r.name === name)
     .map((r) => ({ ...r, year: record.year, age: '−' })));
-  document.querySelector('.overlay')?.remove();
-  const overlay = element('div', 'overlay');
+  document.querySelector('.player-overlay')?.remove();
+  const overlay = element('div', 'overlay player-overlay');
   const dialog = element('div', 'dialog player-dialog');
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-label', `${name}の成績`);
   dialog.append(element('h3', '', name),
-    element('p', 'note', 'もうリーグにいない選手です。残っているのは自チームでの成績だけです'),
-    careerStatsTable(log),
+    ...(log.length
+      ? [element('p', 'note', 'もうリーグにいない選手です。残っているのは自チームでの成績だけです'), careerStatsTable(log)]
+      : [element('p', 'note', 'もうリーグにいない選手で、記録は残っていません')]),
     button('閉じる', 'primary', () => overlay.remove()));
   overlay.addEventListener('click', (event) => { if (event.target === overlay) overlay.remove(); });
   overlay.append(dialog);
   document.body.append(overlay);
 }
 
+// 文章の中の選手名。タップすると選手の画面が開く
+function nameLink(career, name) {
+  const link = element('span', 'name-link', name);
+  link.setAttribute('role', 'button');
+  link.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showByName(career, name);
+  });
+  return link;
+}
+
 // 個人成績の行の名前から選手を探して開く。今リーグにいる選手は、最新の記録を出す
 function showByName(career, name) {
   const now = [...career.teams.flatMap((t) => t.players), ...(career.market?.pool || []), ...(career.released || [])]
     .find((p) => p.name === name);
+  const left = career.alumni?.[name] || (career.lastReleased || []).find((p) => p.name === name);
   if (now) showPlayer(now);
-  else if (career.alumni?.[name]) showPlayer(career.alumni[name], true);
+  else if (left) showPlayer(left, true);
   else showFormer(career, name);
 }
 
@@ -257,7 +270,9 @@ function teamsElement(career, title, moves, order) {
       const row = element('div', 'team');
       row.append(element('div', '', team.name), characterElement(team));
       for (const m of moves.filter((move) => move.team === id)) {
-        row.append(element('div', 'note', `${m.kind} ${m.position} ${m.in}（${m.age}歳）← ${m.out}`));
+        const line = element('div', 'note', `${m.kind} ${m.position} `);
+        line.append(nameLink(career, m.in), `（${m.age}歳）← `, nameLink(career, m.out));
+        row.append(line);
       }
       details.append(row);
     }

@@ -79,20 +79,31 @@ function pastStandings() {
 
 // ===== シーズン前：打順と控え =====
 
+// 「名前＋続きの文」の1行
+function playerLine(className, player, text) {
+  const line = element('p', className);
+  line.append(nameLink(career, player.name), text);
+  return line;
+}
+const injuredLine = (p) => playerLine('bad', p, `（${p.position}）が${p.part}のケガで、今年は全休です`);
+const comebackLine = (p, text) => playerLine('good', p, text);
+
 // 開幕前の知らせ（自チームのケガと復帰だけ）
 function injuryNews(starters) {
   const box = element('div', 'news');
   for (const p of career.teams[OWN].players) {
     if (p.injured) {
-      box.append(element('p', 'bad', `${p.name}（${p.position}）が${p.part}のケガで、今年は全休です`));
+      box.append(injuredLine(p));
     } else if (p.comeback) {
-      box.append(element('p', 'good', `${p.name}がケガから復帰。一回り大きくなりました（能力アップ）`));
+      box.append(comebackLine(p, 'がケガから復帰。一回り大きくなりました（能力アップ）'));
     }
   }
   // 守備の条件に届かない選手が守っているときは知らせる
   const short = starters.filter(({ position, player }) => !fits(player, position) || !meets(player, position));
   if (short.length) {
-    box.append(element('p', 'bad', `守備の条件に届かない選手が守っています：${short.map((s) => `${posLabel(s.position)} ${s.player.name}`).join('、')}`));
+    const line = element('p', 'bad', '守備の条件に届かない選手が守っています：');
+    short.forEach((s, i) => line.append(`${i ? '、' : ''}${posLabel(s.position)} `, nameLink(career, s.player.name)));
+    box.append(line);
   }
   return box;
 }
@@ -108,8 +119,8 @@ function showInjuryNews() {
   dialog.setAttribute('role', 'dialog');
   dialog.setAttribute('aria-label', 'ケガのお知らせ');
   dialog.append(element('h2', '', `${career.year}年目開幕前のお知らせ`),
-    ...injured.map((p) => element('p', 'bad', `${p.name}（${p.position}）が${p.part}のケガで、今年は全休です`)),
-    ...back.map((p) => element('p', 'good', `${p.name}がケガから復帰し、能力が上がりました`)),
+    ...injured.map(injuredLine),
+    ...back.map((p) => comebackLine(p, 'がケガから復帰し、能力が上がりました')),
     button('確認した', 'primary', () => {
       career.newsSeen = career.year;
       save();
@@ -244,7 +255,15 @@ function compareTable(player) {
 
 function candidateCard(player) {
   const box = element('div', 'player candidate');
-  box.append(titleRow(player, player.name), starsElement(scoutStars(player)), ...abilityRows(player), element('div', 'comment', scoutComment(player)));
+  const title = titleRow(player, player.name);
+  // 名前は詳細、それ以外のタップは比較の開け閉め
+  const name = title.querySelector('.name');
+  name.classList.add('name-link');
+  name.addEventListener('click', (event) => {
+    event.stopPropagation();
+    showPlayer(player);
+  });
+  box.append(title, starsElement(scoutStars(player)), ...abilityRows(player), element('div', 'comment', scoutComment(player)));
   if (player.id === chosen) {
     box.classList.add('selected');
     box.append(compareTable(player));
@@ -293,7 +312,6 @@ function renderMarket() {
     .filter((p) => positionFilter === '全' || p.position === positionFilter)
     .filter((p) => !(waiver && highSchoolOnly) || p.route === '高卒')
     .sort(SORTS[sortKey]);
-  const got = career.lastMoves.map((m) => `${m.out} → ${m.in}（${m.position}・${m.kind}）`);
   const pass = element('div', 'actions');
   pass.append(
     button('この回は見送る', '', () => makePick(null, null)),
@@ -310,12 +328,16 @@ function renderMarket() {
     order,
     element('p', 'note', waiver ? `同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大${market.rounds}人で、${LEAGUE.highSchoolFromRound}巡目からは高卒限定です` : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
   );
-  if (got.length) box.append(element('p', 'good', `今年の獲得：${got.join('、')}`));
+  if (career.lastMoves.length) {
+    const got = element('p', 'good', '今年の獲得：');
+    career.lastMoves.forEach((m, i) => got.append(i ? '、' : '', nameLink(career, m.out), ' → ', nameLink(career, m.in), `（${m.position}・${m.kind}）`));
+    box.append(got);
+  }
   box.append(
     own,
     teamsElement(career, '他チームの方針と今年の補強', [...(career.waiverMoves || []), ...market.moves], market.order),
     pass,
-    element('p', 'note', '候補をタップすると、今の選手と比べて獲得できます'),
+    element('p', 'note', '候補をタップすると、今の選手と比べて獲得できます。名前をタップすると詳細が出ます'),
     chips(['全', ...GROUP_NAMES], positionFilter, (key) => {
       positionFilter = key;
       chosen = null;
