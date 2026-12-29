@@ -5,7 +5,8 @@ const LEAGUE = {
   // 1チームの編成（分類ごとの人数）。合計が9より多い分が控え
   roster: { 捕手: 2, 内野手: 7, 外野手: 6 },
   gamesPerOpponent: 4,     // 総当たりで1組あたりの試合数
-  waiverRounds: 2,         // ウェーバー（新人）で指名できる最大人数
+  waiverRounds: 4,         // ウェーバー（新人）で指名できる最大人数
+  highSchoolFromRound: 3,  // この巡目からは高卒限定
   tryoutRounds: 2,         // トライアウトで獲得できる最大人数
   rookies: { 捕手: 36, 内野手: 144, 外野手: 108 }, // 毎年の新人（計288人）
   rememberNames: 4000,     // 同じ名前を使わない人数

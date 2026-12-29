@@ -299,9 +299,9 @@ function renderMarket() {
   own.append(element('summary', '', 'あなたのチーム'), element('p', 'note', '行をタップすると、歴代の成績と能力が出ます。▲▼は去年からランクが上がった・下がった能力です'), rosterTable(career));
   const order = element('p', 'note', `順位が下のチームから順に指名します。ここまでに他チームが${taken}人を獲得しました`);
   box.append(
-    element('h2', '', `${waiver ? '補強1：ウェーバー（新人）' : '補強2：トライアウト（放出された選手）'}　${round}巡目／${market.rounds}巡`),
+    element('h2', '', `${waiver ? '補強1：ウェーバー（新人）' : '補強2：トライアウト（放出された選手）'}　${round}巡目／${market.rounds}巡${highSchoolRound(market) ? '（高卒限定）' : ''}`),
     order,
-    element('p', 'note', waiver ? `同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大${market.rounds}人です` : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
+    element('p', 'note', waiver ? `同じ分類（捕手・内野手・外野手）の選手と交換します。指名は最大${market.rounds}人で、${LEAGUE.highSchoolFromRound}巡目からは高卒限定です` : 'この年に各チームが放出した選手です。同じ分類の選手と交換します。獲得は最大2人です'),
   );
   if (got.length) box.append(element('p', 'good', `今年の獲得：${got.join('、')}`));
   box.append(
@@ -324,7 +324,7 @@ function renderMarket() {
   });
   sort.append(select);
   box.append(sort);
-  if (waiver) {
+  if (waiver && !highSchoolRound(market)) {
     const only = element('label', 'check');
     const input = element('input');
     input.type = 'checkbox';

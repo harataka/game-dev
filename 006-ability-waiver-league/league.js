@@ -257,10 +257,13 @@ function openMarket(career, kind, pool, standings) {
 
 const marketTeam = (market) => market.order[market.next % market.order.length];
 const marketRound = (market) => Math.floor(market.next / market.order.length) + 1;
+// ウェーバーの後ろの巡は、高卒しか指名できない
+const highSchoolRound = (market) => market.kind === 'waiver' && marketRound(market) >= LEAGUE.highSchoolFromRound;
 // この補強期間に入った選手は、同じ期間にもう出せない
 const openPlayers = (career, id) => career.teams[id].players.filter((p) => p.joined !== career.year);
 // そのチームが今選べる候補。自分が放出した選手は取り直せない
 const candidatesFor = (career, id) => career.market.pool.filter((p) => p.releasedBy !== id
+  && (!highSchoolRound(career.market) || p.route === '高卒')
   && openPlayers(career, id).some((mine) => mine.position === p.position));
 
 // 自チームを離れた選手は、後から成績表で開けるように、その時点の記録を残す
