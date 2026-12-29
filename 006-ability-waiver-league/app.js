@@ -225,7 +225,7 @@ function compareTable(player) {
     const title = titleRow(mine, mine.name);
     if (mine.retiring) title.append(badge('引退', 'out'));
     if (mine.injured) title.append(badge('全休', 'out'));
-    row.append(title, statsLine(mine), skillRow(mine), button('この選手と交換', 'small', (event) => {
+    row.append(title, statsLine(mine), ...abilityRows(mine), button('この選手と交換', 'small', (event) => {
       event.stopPropagation();
       const after = mine.retiring ? `${mine.name}は引退します` : `${mine.name}は放出されます`;
       const broken = canField(team.players) && !canField(team.players.map((p) => (p === mine ? player : p)));
