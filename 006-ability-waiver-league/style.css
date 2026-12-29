@@ -45,6 +45,7 @@ li.placeholder { list-style: none; border: 2px dashed #777; border-radius: 0.5re
 .rank-S { color: #ff6b6b; } .rank-A { color: #ffd700; } .rank-B { color: #ff9933; } .rank-C { color: #7ee787; }
 .rank-D { color: #6ecbff; } .rank-E { color: #ddd; } .rank-F, .rank-G { color: #888; }
 small.up { color: #7ee787; } small.down { color: #ff7b72; }
+td small.up, td small.down { font-size: 0.6rem; margin-left: 1px; }
 .badge { display: inline-block; margin-left: 0.35rem; padding: 0 0.3rem; border-radius: 0.3rem; font-size: 0.65rem; font-weight: bold; color: #111; }
 .badge.new { background: #7ee787; } .badge.out { background: #ff7b72; }
 .candidate { cursor: pointer; -webkit-tap-highlight-color: transparent; }

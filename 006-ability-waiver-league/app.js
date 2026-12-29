@@ -125,7 +125,7 @@ function playerCard(player, heading) {
   if (player.injured) title.append(badge('全休', 'out'));
   if (player.joined === career.year - 1) title.append(badge('新加入', 'new'));
   if (player.comeback) title.append(badge('復帰', 'new'));
-  box.append(title, statsLine(player), skillRow(player, player.previous));
+  box.append(title, statsLine(player), skillRow(player, lastYearOf(player)));
   return box;
 }
 
@@ -298,7 +298,7 @@ function renderMarket() {
   );
   const own = element('details');
   own.open = true;
-  own.append(element('summary', '', 'あなたのチーム'), element('p', 'note', '行をタップすると、歴代の成績と能力が出ます'), rosterTable(career));
+  own.append(element('summary', '', 'あなたのチーム'), element('p', 'note', '行をタップすると、歴代の成績と能力が出ます。▲▼は去年からランクが上がった・下がった能力です'), rosterTable(career));
   const order = element('p', 'note', `順位が下のチームから順に指名します。ここまでに他チームが${taken}人を獲得しました`);
   const retiring = career.teams[OWN].players.filter((p) => p.retiring).map((p) => p.name);
   box.append(

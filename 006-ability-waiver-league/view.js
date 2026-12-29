@@ -38,6 +38,15 @@ function starsElement(stars) {
 
 const rankElement = (rank, tag = 'b') => element(tag, `rank rank-${rank}`, rank);
 
+// ランクが上がった・下がった印。変わらなければ null
+function changeMark(value, before, toRank) {
+  if (before === undefined || toRank(before) === toRank(value)) return null;
+  const up = value > before;
+  return element('small', up ? 'up' : 'down', up ? '▲' : '▼');
+}
+// 去年の能力。引退する選手は能力が動かないので、印を出さない
+const lastYearOf = (player) => (player.retiring ? undefined : player.previous);
+
 // 能力をランクで並べる。before があれば、ランクが変わった項目に ▲▼ を付ける
 function grades(title, keys, labels, values, before, toRank) {
   const box = element('div', 'grades');
@@ -46,10 +55,8 @@ function grades(title, keys, labels, values, before, toRank) {
     const rank = toRank(values[key]);
     const cell = element('span', 'grade');
     cell.append(element('span', 'label', labels[key]), rankElement(rank));
-    if (before && toRank(before[key]) !== rank) {
-      const up = values[key] > before[key];
-      cell.append(element('small', up ? 'up' : 'down', up ? '▲' : '▼'));
-    }
+    const mark = changeMark(values[key], before?.[key], toRank);
+    if (mark) cell.append(mark);
     box.append(cell);
   }
   return box;
@@ -59,7 +66,7 @@ function grades(title, keys, labels, values, before, toRank) {
 const skillRow = (player, before) => grades('能力', SKILL_KEYS, SKILL_SHORT, player.skills, before, rankOf);
 const abilityRows = (player) => [
   grades('素質', BASE_KEYS, BASE_SHORT, player.base, null, baseRankOf),
-  skillRow(player),
+  skillRow(player, lastYearOf(player)),
 ];
 
 const badge = (text, className) => element('span', `badge ${className}`, text);
@@ -114,11 +121,13 @@ function careerSkillsTable(player, current = true) {
   const rows = (player.log || []).filter((s) => s.skills)
     .map((s) => ({ year: s.year, age: s.age, values: s.skills }));
   if (current) rows.push({ year: '今', age: player.age, values: SKILL_KEYS.map((key) => player.skills[key]) });
-  for (const { year, age, values } of rows) {
+  for (const [i, { year, age, values }] of rows.entries()) {
     const tr = element('tr', year === '今' ? 'total' : '');
-    tr.append(element('td', '', year), element('td', '', age), ...values.map((value) => {
+    tr.append(element('td', '', year), element('td', '', age), ...values.map((value, k) => {
       const td = element('td');
       td.append(rankElement(rankOf(value)));
+      const mark = changeMark(value, rows[i - 1]?.values[k], rankOf);
+      if (mark) td.append(mark);
       return td;
     }));
     table.append(tr);
@@ -277,6 +286,8 @@ function rosterTable(career) {
       ...SKILL_KEYS.map((key) => {
         const td = element('td');
         td.append(rankElement(rankOf(player.skills[key])));
+        const mark = changeMark(player.skills[key], lastYearOf(player)?.[key], rankOf);
+        if (mark) td.append(mark);
         return td;
       }));
     tr.addEventListener('click', () => showPlayer(player));
